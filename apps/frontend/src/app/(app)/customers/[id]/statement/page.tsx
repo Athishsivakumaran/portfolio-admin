@@ -6,6 +6,7 @@ import { useCompanyStore } from '@/store/useCompanyStore';
 import { useCustomerStore } from '@/store/useCustomerStore';
 import { useInvoiceStore } from '@/store/useInvoiceStore';
 import { useReceiptStore } from '@/store/useReceiptStore';
+import { useToast } from '@/store/useToastStore';
 import { SANS } from '@/lib/fonts';
 import { formatDate } from '@/lib/formatters';
 import { daysDiff } from '@/lib/formatters';
@@ -23,6 +24,7 @@ export default function CustomerStatementPage({ params }: PageProps) {
   const { id } = use(params);
   const router = useRouter();
   const { company } = useCompanyStore();
+  const toast = useToast();
   const { customers, fetchCustomers } = useCustomerStore();
   const { invoices, fetchInvoices } = useInvoiceStore();
   const { receipts, fetchReceipts } = useReceiptStore();
@@ -185,7 +187,7 @@ export default function CustomerStatementPage({ params }: PageProps) {
       }, `Statement_${customer.name.replace(/[^a-zA-Z0-9]+/g, '_')}_${today.toISOString().slice(0, 10)}`);
     } catch (e) {
       console.error('[CustomerStatement] PDF failed:', e);
-      alert('PDF generation failed. Check console for details.');
+      toast.error('Could not generate the statement PDF.');
     }
   };
 
@@ -235,7 +237,7 @@ export default function CustomerStatementPage({ params }: PageProps) {
       }, `Statement_${customer.name.replace(/[^a-zA-Z0-9]+/g, '_')}_${today.toISOString().slice(0, 10)}`);
     } catch (e) {
       console.error('[CustomerStatement] PDF preview failed:', e);
-      alert('PDF preview failed. Check console for details.');
+      toast.error('Could not open the statement preview.');
     }
   };
 

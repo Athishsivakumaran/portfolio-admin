@@ -1,8 +1,9 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { apiClient } from '@/lib/client/api';
-import { supabase } from '@/lib/supabaseClient';
+import { getReadySession } from '@/lib/authSession';
 import { AdminSidebar } from '@/components/layout/AdminSidebar';
+import { Toaster } from '@/components/ui/Toaster';
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const [checking, setChecking] = useState(true);
@@ -10,8 +11,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   useEffect(() => {
     const run = async () => {
       try {
-        const { data: { user }, error } = await supabase.auth.getUser();
-        if (!user || error) {
+        const session = await getReadySession();
+        if (!session) {
           window.location.replace('/');
           return;
         }
@@ -49,6 +50,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <main className="flex-1 overflow-y-auto flex flex-col">
         {children}
       </main>
+      <Toaster />
     </div>
   );
 }

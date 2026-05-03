@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { Download, FileText, Trash2, X } from 'lucide-react';
 import { useInvoiceStore } from '@/store/useInvoiceStore';
 import { useCompanyStore } from '@/store/useCompanyStore';
+import { useToast } from '@/store/useToastStore';
 import { exportInvoicesToCSV } from '@/lib/exportSales';
+import { useInvoicePDF } from '@/hooks/useInvoicePDF';
 import { SANS } from '@/lib/fonts';
 
 const barStyle: React.CSSProperties = {
@@ -37,6 +39,8 @@ const actionBtn: React.CSSProperties = {
 export function SalesBulkBar() {
   const { invoices, selectedIds, clearSelected, bulkDelete } = useInvoiceStore();
   const { company } = useCompanyStore();
+  const { openInvoicePDF } = useInvoicePDF();
+  const toast = useToast();
   const [confirming, setConfirming] = useState(false);
 
   if (selectedIds.length === 0) return null;
@@ -48,7 +52,30 @@ export function SalesBulkBar() {
   };
 
   const handleBulkPdf = () => {
-    alert('Bulk PDF: opens each invoice individually for now. Multi-page export coming soon.');
+    const eligibleInvoices = selectedInvoices.filter((invoice) => invoice.status !== 'Draft');
+
+    if (eligibleInvoices.length === 0) {
+      toast.warning('Select at least one issued invoice to open PDF files.');
+      return;
+    }
+
+    if (eligibleInvoices.length < selectedInvoices.length) {
+      toast.info(`Opening ${eligibleInvoices.length} invoice PDF${eligibleInvoices.length === 1 ? '' : 's'}. Draft invoices are skipped.`);
+    } else {
+      toast.info(`Opening ${eligibleInvoices.length} invoice PDF${eligibleInvoices.length === 1 ? '' : 's'} in separate tabs.`);
+    }
+
+    void (async () => {
+      for (const invoice of eligibleInvoices) {
+        try {
+          await openInvoicePDF(invoice.id);
+        } catch (error) {
+          console.error('[SalesBulkBar] bulk PDF failed:', error);
+          toast.error(`Could not open PDF for ${invoice.invoice_number || 'selected invoice'}.`);
+          break;
+        }
+      }
+    })();
   };
 
   const handleDelete = async () => {

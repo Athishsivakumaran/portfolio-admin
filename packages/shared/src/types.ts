@@ -1,6 +1,7 @@
 export type UserRole = "owner" | "accountant" | "viewer" | "admin";
 export type BusinessUserRole = Exclude<UserRole, "admin">;
 export type BusinessUserStatus = "invited" | "active" | "disabled";
+export type AccessRequestStatus = "open" | "reviewed";
 export type GSTType = "CGST+SGST" | "IGST" | "None";
 export type PaymentMode = "NEFT" | "IMPS" | "UPI" | "Cash" | "Cheque";
 export type InvoiceStatus = "Draft" | "Pending" | "Partial" | "Paid" | "Overdue";
@@ -66,6 +67,19 @@ export interface BusinessUserSummary {
   disabled_at: string | null;
   last_login_at: string | null;
   created_at: string;
+}
+
+export interface AccessRequest {
+  id: string;
+  requested_name: string | null;
+  email: string;
+  phone: string | null;
+  status: AccessRequestStatus;
+  reviewed_at: string | null;
+  reviewed_by: string | null;
+  reviewed_by_name?: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface InvoiceLineItem {

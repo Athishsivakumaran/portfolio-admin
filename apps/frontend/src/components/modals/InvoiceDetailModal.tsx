@@ -5,6 +5,7 @@ import { useInvoicePDF } from '@/hooks/useInvoicePDF';
 import { useInvoiceStore } from '@/store/useInvoiceStore';
 import { useCompanyStore } from '@/store/useCompanyStore';
 import { useCreditNoteStore } from '@/store/useCreditNoteStore';
+import { useToast } from '@/store/useToastStore';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { AmountCell } from '@/components/ui/AmountCell';
 import { formatDate, formatDateShort } from '@/lib/formatters';
@@ -30,6 +31,7 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
   const { approveInvoice, deleteInvoice } = useInvoiceStore();
   const { company } = useCompanyStore();
   const { creditNotes, fetchCreditNotes, deleteCreditNote, mutating: cnMutating } = useCreditNoteStore();
+  const toast = useToast();
   const [editOpen, setEditOpen] = useState(false);
   const [cnOpen, setCnOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -118,7 +120,14 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
             <div className="pk-actions-wrap" style={{ gap: 6, justifyContent: 'flex-end' }}>
               {invoice.status !== 'Draft' && (
                 <button
-                  onClick={async () => { try { await openInvoicePDF(invoice.id); } catch { alert('PDF generation failed.'); } }}
+                  onClick={async () => {
+                    try {
+                      await openInvoicePDF(invoice.id);
+                    } catch (error) {
+                      console.error('[InvoiceDetailModal] PDF generation failed:', error);
+                      toast.error('Could not open the invoice PDF.');
+                    }
+                  }}
                   disabled={pdfLoading}
                   style={{ fontFamily: SANS, display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: '#1B4F82', backgroundColor: '#EBF2FB', border: 'none', padding: '6px 12px', borderRadius: 10, cursor: pdfLoading ? 'default' : 'pointer', opacity: pdfLoading ? 0.6 : 1 }}
                   onMouseEnter={e => { if (!pdfLoading) e.currentTarget.style.opacity = '0.8'; }}

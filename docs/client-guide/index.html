@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ProfitKeeper Guide</title>
+    <meta
+      name="description"
+      content="A quick guide for the accountant admin using ProfitKeeper to onboard businesses, manage users, and monitor accounting operations."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="hero">
+        <div class="hero-copy reveal">
+          <span class="eyebrow">ProfitKeeper</span>
+          <h1>The bookkeeping control room for your client businesses</h1>
+          <p class="hero-text">
+            ProfitKeeper lets you run multiple client books from one place: onboard a business, invite the right people, track GST, review entries, and follow up on access requests.
+          </p>
+
+          <div class="hero-pills">
+            <span>Invite-only access</span>
+            <span>Role-based permissions</span>
+            <span>GST + accounting workflows</span>
+          </div>
+
+          <div class="hero-actions">
+            <a href="#admin" class="button button-primary">See admin controls</a>
+            <a href="#roles" class="button button-secondary">View role access</a>
+          </div>
+        </div>
+
+        <div class="hero-media reveal">
+          <div class="media-card">
+            <video
+              class="demo-video"
+              src="./assets/videos/admin-walkthrough.webm"
+              muted
+              loop
+              autoplay
+              playsinline
+            ></video>
+            <div class="media-caption">
+              <strong>Admin walkthrough</strong>
+              <span>Create businesses, review clients, and manage team access.</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <section class="section reveal" id="summary">
+          <div class="section-heading">
+            <span class="eyebrow">What You Handle</span>
+            <h2>Your core responsibilities in the app</h2>
+          </div>
+
+          <div class="grid grid-four">
+            <article class="feature-card">
+              <h3>Onboard businesses</h3>
+              <p>Create a new business, capture basic business details, and open its workspace immediately.</p>
+            </article>
+            <article class="feature-card">
+              <h3>Control user access</h3>
+              <p>Invite owners, accountants, and viewers. Change roles later, disable access, or remove members.</p>
+            </article>
+            <article class="feature-card">
+              <h3>Monitor compliance</h3>
+              <p>See GST across all businesses, update filing status, and quickly spot clients that need attention.</p>
+            </article>
+            <article class="feature-card">
+              <h3>Review accounting activity</h3>
+              <p>Check invoices, bills, receipts, payments, credit notes, and summary reports across the portfolio.</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="section reveal" id="admin">
+          <div class="section-heading">
+            <span class="eyebrow">Admin Console</span>
+            <h2>What the master admin can do</h2>
+            <p>
+              The admin side is designed for an accountant or finance operator who manages many client businesses from one place.
+            </p>
+          </div>
+
+          <div class="split">
+            <div class="visual-frame annotated-frame">
+              <img src="./assets/screenshots/admin-overview.png" alt="Admin business overview" />
+              <div class="callout callout-one">
+                <strong>Client portfolio</strong>
+                <span>See which businesses are healthy, on watch, or at risk.</span>
+              </div>
+              <div class="callout callout-two">
+                <strong>Add business</strong>
+                <span>Create a client workspace and start onboarding immediately.</span>
+              </div>
+            </div>
+
+            <div class="bullet-panel">
+              <div class="bullet-card">
+                <h3>Business setup</h3>
+                <p>Create a business, store its key profile details, and move into the business-specific workspace.</p>
+              </div>
+              <div class="bullet-card">
+                <h3>Team management</h3>
+                <p>Invite users by email, assign their role, disable access, and review who last logged in.</p>
+              </div>
+              <div class="bullet-card">
+                <h3>Cross-client visibility</h3>
+                <p>Review GST, entries, and overall client health without logging in business by business.</p>
+              </div>
+              <div class="bullet-card">
+                <h3>Follow-up queue</h3>
+                <p>When someone without access tries to log in, their request appears as an admin follow-up inside the app.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section reveal" id="team">
+          <div class="section-heading">
+            <span class="eyebrow">Team Access</span>
+            <h2>How business users are managed</h2>
+          </div>
+
+          <div class="timeline-card">
+            <div class="timeline-step">
+              <span>1</span>
+              <div>
+                <h3>Create the business</h3>
+                <p>The admin first creates the business workspace.</p>
+              </div>
+            </div>
+            <div class="timeline-step">
+              <span>2</span>
+              <div>
+                <h3>Invite the user</h3>
+                <p>Add the person’s name, email, and role inside that business.</p>
+              </div>
+            </div>
+            <div class="timeline-step">
+              <span>3</span>
+              <div>
+                <h3>Supabase verifies identity</h3>
+                <p>The person signs in through Supabase Auth. That proves who they are.</p>
+              </div>
+            </div>
+            <div class="timeline-step">
+              <span>4</span>
+              <div>
+                <h3>The app checks access</h3>
+                <p>ProfitKeeper then checks whether that authenticated user exists in the app with a valid role.</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="split split-tight">
+            <div class="visual-frame">
+              <img src="./assets/screenshots/admin-business-detail.png" alt="Admin business detail and team members" />
+            </div>
+
+            <div class="note-panel">
+              <h3>Important access rule</h3>
+              <p>
+                Supabase handles authentication. ProfitKeeper still decides whether the user is allowed inside the app and what they can do after sign-in.
+              </p>
+              <p>
+                If a person is not yet provisioned, they can submit a contact request. That request is then visible to the admin in the app.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="section reveal" id="roles">
+          <div class="section-heading">
+            <span class="eyebrow">Roles</span>
+            <h2>What each live role can do today</h2>
+          </div>
+
+          <div class="role-grid">
+            <article class="role-card role-admin">
+              <h3>Admin</h3>
+              <p>Platform-wide control across all businesses.</p>
+              <ul>
+                <li>Create businesses</li>
+                <li>Invite and update business users</li>
+                <li>View GST across all clients</li>
+                <li>Review all entries and access requests</li>
+              </ul>
+            </article>
+
+            <article class="role-card">
+              <h3>Owner</h3>
+              <p>Full control inside one business.</p>
+              <ul>
+                <li>Manage sales, purchases, receipts, and payments</li>
+                <li>Update settings and numbering</li>
+                <li>View reports and statements</li>
+              </ul>
+            </article>
+
+            <article class="role-card">
+              <h3>Accountant</h3>
+              <p>Operational write access inside one business.</p>
+              <ul>
+                <li>Create and update invoices, bills, receipts, and payments</li>
+                <li>Handle daily accounting workflows</li>
+                <li>View reports and GST</li>
+              </ul>
+            </article>
+
+            <article class="role-card">
+              <h3>Viewer</h3>
+              <p>Read-only access inside one business.</p>
+              <ul>
+                <li>See dashboards, reports, invoices, bills, and statements</li>
+                <li>No create, edit, approve, or delete actions</li>
+              </ul>
+            </article>
+          </div>
+
+          <div class="note-panel role-note">
+            <h3>Current live access model</h3>
+            <p>
+              Today the app uses four fixed roles: <strong>admin</strong>, <strong>owner</strong>, <strong>accountant</strong>, and <strong>viewer</strong>.
+            </p>
+            <p>
+              Creating brand-new custom roles or manually selecting capability-by-capability access is <strong>not live in the current product yet</strong>. The guide shows what is available right now so expectations stay clear.
+            </p>
+          </div>
+        </section>
+
+        <section class="section reveal" id="operations">
+          <div class="section-heading">
+            <span class="eyebrow">Daily Work</span>
+            <h2>Operational accounting areas already covered</h2>
+          </div>
+
+          <div class="operations-grid">
+            <div class="showcase-card">
+              <img src="./assets/screenshots/app-sales.png" alt="Sales module" />
+              <div>
+                <h3>Sales and receivables</h3>
+                <p>Create invoices, track collections, review status, and generate invoice PDFs.</p>
+              </div>
+            </div>
+            <div class="showcase-card">
+              <img src="./assets/screenshots/app-purchases.png" alt="Purchases module" />
+              <div>
+                <h3>Purchases and payables</h3>
+                <p>Manage bills, vendor obligations, and outgoing payments.</p>
+              </div>
+            </div>
+            <div class="showcase-card">
+              <img src="./assets/screenshots/app-reports.png" alt="Reports module" />
+              <div>
+                <h3>Reports and summaries</h3>
+                <p>View business-level summaries for cash flow, performance, and statements.</p>
+              </div>
+            </div>
+            <div class="showcase-card">
+              <img src="./assets/screenshots/app-settings.png" alt="Settings module" />
+              <div>
+                <h3>Business setup</h3>
+                <p>Store branding, tax, bank, and numbering details for each business.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section reveal" id="gst">
+          <div class="section-heading">
+            <span class="eyebrow">Compliance</span>
+            <h2>GST monitoring across clients</h2>
+          </div>
+
+          <div class="split">
+            <div class="visual-frame">
+              <img src="./assets/screenshots/admin-gst.png" alt="GST overview" />
+            </div>
+            <div class="bullet-panel">
+              <div class="bullet-card">
+                <h3>Monthly GST view</h3>
+                <p>See output tax, ITC, and net payable for each client from one screen.</p>
+              </div>
+              <div class="bullet-card">
+                <h3>Filing status tracking</h3>
+                <p>Update GSTR-1 and GSTR-3B progress so your team knows which clients are pending.</p>
+              </div>
+              <div class="bullet-card">
+                <h3>Actionable review</h3>
+                <p>Use the GST view together with client health and entry review to plan follow-ups quickly.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="section reveal" id="guardrails">
+          <div class="section-heading">
+            <span class="eyebrow">Guardrails</span>
+            <h2>How access is controlled</h2>
+          </div>
+
+          <div class="guardrail-grid">
+            <article class="guardrail-card">
+              <h3>Invite-only sign-in</h3>
+              <p>People do not get access just because they know the URL. They must be provisioned in the app first.</p>
+            </article>
+            <article class="guardrail-card">
+              <h3>Disabled means blocked</h3>
+              <p>If a user is disabled, they cannot continue using the app even if they previously signed in.</p>
+            </article>
+            <article class="guardrail-card">
+              <h3>Access requests are visible</h3>
+              <p>Unapproved users can request a callback, and the admin can review or delete those requests.</p>
+            </article>
+            <article class="guardrail-card">
+              <h3>Current live model</h3>
+              <p>In the current production model, one business user belongs to one business, while the admin remains platform-wide.</p>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

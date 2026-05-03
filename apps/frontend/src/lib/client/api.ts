@@ -1,12 +1,24 @@
 'use client';
 
-import { supabase } from '@/lib/supabaseClient';
+import { getReadySession } from '@/lib/authSession';
 
 interface ApiErrorPayload {
   code: string;
   message: string;
   details?: unknown;
   requestId?: string;
+}
+
+export class ApiRequestError extends Error {
+  constructor(
+    message: string,
+    public readonly code: string,
+    public readonly details?: unknown,
+    public readonly requestId?: string,
+  ) {
+    super(message);
+    this.name = "ApiRequestError";
+  }
 }
 
 type ApiResponse<T> =
@@ -16,11 +28,8 @@ type ApiResponse<T> =
 const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
 
 async function getAccessToken(): Promise<string> {
-  const { data, error } = await supabase.auth.getSession();
-  if (error) {
-    throw new Error(error.message);
-  }
-  const token = data.session?.access_token;
+  const session = await getReadySession();
+  const token = session?.access_token;
   if (!token) {
     throw new Error('You must be signed in to continue.');
   }
@@ -59,7 +68,16 @@ async function request<T>(
   const payload = (await response.json().catch(() => null)) as ApiResponse<T> | null;
 
   if (!response.ok || !payload?.ok) {
-    throw new Error(payload && !payload.ok ? payload.error.message : `Request failed with status ${response.status}`);
+    if (payload && !payload.ok) {
+      throw new ApiRequestError(
+        payload.error.message,
+        payload.error.code,
+        payload.error.details,
+        payload.error.requestId,
+      );
+    }
+
+    throw new ApiRequestError(`Request failed with status ${response.status}`, "HTTP_REQUEST_FAILED");
   }
 
   return payload.data;

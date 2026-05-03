@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { ChevronUp, ChevronDown, FileDown } from 'lucide-react';
 import { useInvoiceStore } from '@/store/useInvoiceStore';
 import { useCompanyStore } from '@/store/useCompanyStore';
+import { useToast } from '@/store/useToastStore';
 import { useInvoicePDF } from '@/hooks/useInvoicePDF';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { AmountCell } from '@/components/ui/AmountCell';
@@ -53,6 +54,7 @@ export function SalesTable() {
   const { invoices, sort, filters, pagination, selectedIds, setSort, toggleSelected, toggleSelectAll, fetchInvoices, loading } = useInvoiceStore();
   const { company } = useCompanyStore();
   const { openInvoicePDF, loading: pdfLoading } = useInvoicePDF();
+  const toast = useToast();
 
   const [pdfInvoiceId, setPdfInvoiceId] = useState<string | null>(null);
   const [detailInvoice, setDetailInvoice] = useState<Invoice | null>(null);
@@ -101,7 +103,7 @@ export function SalesTable() {
     try {
       await openInvoicePDF(invoiceId);
     } catch {
-      alert('PDF generation failed. Please try again.');
+      toast.error('Could not open the invoice PDF. Please try again.');
     } finally {
       setPdfInvoiceId(null);
     }

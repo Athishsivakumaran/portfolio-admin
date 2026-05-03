@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Plus, Search, X } from 'lucide-react';
+import { ArrowRight, BellRing, Plus, Search, X } from 'lucide-react';
 import {
   useAdminStore,
   getActivityQuality,
@@ -123,7 +123,7 @@ function AddBusinessModal({ onClose, onSaved }: { onClose: () => void; onSaved: 
           {created ? (
             <>
               <div style={{ padding: '10px 14px', backgroundColor: '#EAF4EF', border: '1px solid #b2d8c5', borderRadius: 8, fontFamily: SANS, fontSize: 12.5, color: '#1A6B4A' }}>
-                ✓ <strong>{created.company.name}</strong> created (company_id: <code style={{ fontFamily: MONO, fontSize: 11.5 }}>{created.company.id}</code>)
+                ✓ <strong>{created.company.name}</strong> is ready for onboarding.
               </div>
 
               <div style={{ padding: '14px 16px', backgroundColor: '#FAFAF8', border: '1px solid #E2DFD8', borderRadius: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -259,8 +259,15 @@ export default function AdminPage() {
   const { companies, loading, fetchAllCompanies } = useAdminStore();
   const [search, setSearch]       = useState('');
   const [showAdd, setShowAdd]     = useState(false);
+  const [openAccessRequests, setOpenAccessRequests] = useState(0);
 
-  useEffect(() => { fetchAllCompanies(); }, [fetchAllCompanies]);
+  useEffect(() => {
+    fetchAllCompanies();
+    apiClient
+      .get<{ openCount: number }>('/api/v1/admin/access-requests')
+      .then((response) => setOpenAccessRequests(response.openCount ?? 0))
+      .catch(() => {});
+  }, [fetchAllCompanies]);
 
   const filtered = companies.filter(s =>
     !search || s.company.name.toLowerCase().includes(search.toLowerCase())
@@ -301,6 +308,71 @@ export default function AdminPage() {
 
       {/* Table */}
       <div className="pk-page-shell" style={{ maxWidth: 1400 }}>
+        {openAccessRequests > 0 && (
+          <div
+            style={{
+              marginBottom: 16,
+              borderRadius: 12,
+              border: '1px solid #F1D8A8',
+              background: '#FFFBEB',
+              padding: '14px 16px',
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+              <div
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 10,
+                  backgroundColor: '#FEF3C7',
+                  color: '#A8560A',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <BellRing size={16} />
+              </div>
+              <div>
+                <p style={{ margin: 0, fontFamily: SANS, fontSize: 14, fontWeight: 700, color: '#7C2D12' }}>
+                  {openAccessRequests} access {openAccessRequests === 1 ? 'request needs' : 'requests need'} follow-up
+                </p>
+                <p style={{ margin: '4px 0 0', fontFamily: SANS, fontSize: 12.5, color: '#92400E' }}>
+                  People without access have asked to be contacted. Review them from the admin queue.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => router.push('/admin/access-requests')}
+              style={{
+                fontFamily: SANS,
+                fontSize: 12.5,
+                fontWeight: 700,
+                borderRadius: 999,
+                border: '1px solid #E7CFA2',
+                backgroundColor: '#FFF',
+                color: '#7C2D12',
+                padding: '8px 14px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 8,
+                cursor: 'pointer',
+              }}
+            >
+              Review requests
+              <ArrowRight size={14} />
+            </button>
+          </div>
+        )}
+
         <div style={{ background: '#FFF', border: '1px solid #E2DFD8', borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.04)', overflow: 'hidden' }}>
           <div className="pk-table-shell">
             {loading ? (

@@ -3,6 +3,7 @@ import { z } from "zod";
 export const filingStatusSchema = z.enum(["Filed", "Pending", "Overdue", "Not due"]);
 export const businessUserRoleSchema = z.enum(["owner", "accountant", "viewer"]);
 export const businessUserStatusSchema = z.enum(["invited", "active", "disabled"]);
+export const accessRequestStatusSchema = z.enum(["open", "reviewed"]);
 
 export const gstOverviewQuerySchema = z.object({
   period: z.string().regex(/^\d{4}-\d{2}$/),
@@ -47,4 +48,14 @@ export const adminCompanyUserUpdateSchema = z.object({
   fullName: z.string().min(1).optional(),
   role: businessUserRoleSchema.optional(),
   status: z.enum(["active", "disabled"]).optional(),
+});
+
+export const publicAccessRequestCreateSchema = z.object({
+  requestedName: z.string().trim().min(1).max(120).optional(),
+  email: z.string().trim().email(),
+  phone: z.string().trim().min(6).max(30).optional(),
+});
+
+export const adminAccessRequestUpdateSchema = z.object({
+  status: accessRequestStatusSchema,
 });

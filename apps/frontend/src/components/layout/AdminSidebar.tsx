@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { LayoutGrid, List, FileText, LogOut, TrendingUp, Users, Star, Plus } from 'lucide-react';
+import { LayoutGrid, List, FileText, LogOut, TrendingUp, Users, Star, Plus, BellRing } from 'lucide-react';
 import { apiClient } from '@/lib/client/api';
 import { supabase } from '@/lib/supabaseClient';
 import { useAdminStore } from '@/store/useAdminStore';
@@ -64,6 +64,7 @@ export function AdminSidebar() {
   const { companies, fetchAllCompanies } = useAdminStore();
   const [userName, setUserName] = useState('Admin');
   const [userInitials, setUserInitials] = useState('A');
+  const [accessRequestCount, setAccessRequestCount] = useState(0);
 
   useEffect(() => {
     if (companies.length === 0) fetchAllCompanies();
@@ -71,6 +72,9 @@ export function AdminSidebar() {
       const name = auth.fullName ?? auth.email ?? 'Admin';
       setUserName(name);
       setUserInitials(name.split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase());
+    }).catch(() => {});
+    apiClient.get<{ openCount: number; requests: unknown[] }>('/api/v1/admin/access-requests').then((response) => {
+      setAccessRequestCount(response.openCount ?? 0);
     }).catch(() => {});
   }, [companies.length, fetchAllCompanies]);
 
@@ -138,6 +142,9 @@ export function AdminSidebar() {
         <SectionLabel>Compliance</SectionLabel>
         <NavItem href="/admin/gst"     label="GST Overview"   icon={FileText}  />
         <NavItem href="/admin/entries" label="All Entries"     icon={List}      />
+
+        <SectionLabel>Follow-up</SectionLabel>
+        <NavItem href="/admin/access-requests" label="Access Requests" icon={BellRing} badge={accessRequestCount} />
       </nav>
 
       {/* Footer — user profile */}

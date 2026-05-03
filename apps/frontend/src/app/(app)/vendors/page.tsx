@@ -5,6 +5,7 @@ import { Search, Plus, Pencil, Trash2, AlertTriangle, FileText } from 'lucide-re
 import { useRouter } from 'next/navigation';
 import { useCompanyStore } from '@/store/useCompanyStore';
 import { useVendorStore, type Vendor } from '@/store/useVendorStore';
+import { useToast } from '@/store/useToastStore';
 import { VendorEditModal } from '@/components/modals/VendorEditModal';
 import { SANS } from '@/lib/fonts';
 
@@ -29,6 +30,7 @@ const td: React.CSSProperties = {
 export default function VendorsPage() {
   const { company } = useCompanyStore();
   const { vendors, loading, fetchVendors, deleteVendor } = useVendorStore();
+  const toast = useToast();
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -71,7 +73,7 @@ export default function VendorsPage() {
       setPendingDelete(null);
     } catch (e) {
       console.error('[VendorsPage] delete failed:', e);
-      alert(e instanceof Error ? e.message : 'Failed to delete');
+      toast.error(e instanceof Error ? e.message : 'Failed to delete vendor.');
     } finally {
       setDeleting(false);
     }

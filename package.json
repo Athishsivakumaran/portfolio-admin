@@ -13,8 +13,14 @@
     "test": "npm run test --workspaces --if-present",
     "clean": "rm -rf apps/frontend/.next apps/backend/dist apps/backend/dist-docker packages/shared/dist .next && find . -name '*.tsbuildinfo' -delete",
     "postinstall": "node scripts/sync-next-postcss.mjs",
+    "demo:seed": "node scripts/seed-client-demo.mjs",
+    "guide:capture": "node scripts/capture-client-guide.mjs",
     "docker:build": "docker compose build",
-    "docker:up": "docker compose up --build"
+    "docker:up": "docker compose up --build",
+    "docker:build:demo": "FRONTEND_ENV_FILE=./apps/frontend/.env.demo BACKEND_ENV_FILE=./apps/backend/.env.demo docker compose build",
+    "docker:up:demo": "FRONTEND_ENV_FILE=./apps/frontend/.env.demo BACKEND_ENV_FILE=./apps/backend/.env.demo docker compose up --build",
+    "docker:build:prod": "FRONTEND_ENV_FILE=./apps/frontend/.env.production BACKEND_ENV_FILE=./apps/backend/.env.production docker compose build",
+    "docker:up:prod": "FRONTEND_ENV_FILE=./apps/frontend/.env.production BACKEND_ENV_FILE=./apps/backend/.env.production docker compose up --build"
   },
   "overrides": {
     "postcss": "8.5.13",
@@ -24,6 +30,7 @@
   },
   "devDependencies": {
     "concurrently": "^9.2.1",
+    "playwright-core": "^1.59.1",
     "postcss": "8.5.13"
   }
 }

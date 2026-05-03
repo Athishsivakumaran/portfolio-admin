@@ -6,6 +6,7 @@ import { useCompanyStore } from '@/store/useCompanyStore';
 import { useVendorStore } from '@/store/useVendorStore';
 import { useBillStore } from '@/store/useBillStore';
 import { usePaymentStore } from '@/store/usePaymentStore';
+import { useToast } from '@/store/useToastStore';
 import { SANS } from '@/lib/fonts';
 import { formatDate, daysDiff } from '@/lib/formatters';
 import { downloadStyledExcel } from '@/lib/excelExport';
@@ -22,6 +23,7 @@ export default function VendorStatementPage({ params }: PageProps) {
   const { id } = use(params);
   const router = useRouter();
   const { company } = useCompanyStore();
+  const toast = useToast();
   const { vendors, fetchVendors } = useVendorStore();
   const { bills, fetchBills } = useBillStore();
   const { payments, fetchPayments } = usePaymentStore();
@@ -168,7 +170,7 @@ export default function VendorStatementPage({ params }: PageProps) {
       }, `Statement_${vendor.name.replace(/[^a-zA-Z0-9]+/g, '_')}_${today.toISOString().slice(0, 10)}`);
     } catch (e) {
       console.error('[VendorStatement] PDF failed:', e);
-      alert('PDF generation failed. Check console for details.');
+      toast.error('Could not generate the vendor statement PDF.');
     }
   };
 
@@ -217,7 +219,7 @@ export default function VendorStatementPage({ params }: PageProps) {
       }, `Vendor_Statement_${vendor.name.replace(/[^a-zA-Z0-9]+/g, '_')}_${today.toISOString().slice(0, 10)}`);
     } catch (e) {
       console.error('[VendorStatement] PDF preview failed:', e);
-      alert('PDF preview failed. Check console for details.');
+      toast.error('Could not open the vendor statement preview.');
     }
   };
 

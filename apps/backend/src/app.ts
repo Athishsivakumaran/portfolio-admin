@@ -6,6 +6,7 @@ import { Pool } from "pg";
 import { AppError, isAppError } from "./lib/errors";
 import { registerAuthRoutes } from "./modules/auth/routes";
 import { registerAdminRoutes } from "./modules/admin/routes";
+import { registerAccessRequestRoutes } from "./modules/access-requests/routes";
 import { registerBillRoutes } from "./modules/bills/routes";
 import { registerCompanyRoutes } from "./modules/companies/routes";
 import { registerCreditNoteRoutes } from "./modules/credit-notes/routes";
@@ -94,6 +95,7 @@ export async function buildApp() {
 
   await registerHealthRoutes(app);
   await registerAuthRoutes(app);
+  await registerAccessRequestRoutes(app);
   await registerCompanyRoutes(app);
   await registerCustomerRoutes(app);
   await registerVendorRoutes(app);

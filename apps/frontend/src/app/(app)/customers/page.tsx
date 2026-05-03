@@ -5,6 +5,7 @@ import { Search, Plus, Pencil, Trash2, AlertTriangle, FileText } from 'lucide-re
 import { useRouter } from 'next/navigation';
 import { useCompanyStore } from '@/store/useCompanyStore';
 import { useCustomerStore, type Customer } from '@/store/useCustomerStore';
+import { useToast } from '@/store/useToastStore';
 import { CustomerEditModal } from '@/components/modals/CustomerEditModal';
 import { SANS } from '@/lib/fonts';
 
@@ -29,6 +30,7 @@ const td: React.CSSProperties = {
 export default function CustomersPage() {
   const { company } = useCompanyStore();
   const { customers, loading, fetchCustomers, deleteCustomer } = useCustomerStore();
+  const toast = useToast();
   const searchParams = useSearchParams();
   const router = useRouter();
 
@@ -71,7 +73,7 @@ export default function CustomersPage() {
       setPendingDelete(null);
     } catch (e) {
       console.error('[CustomersPage] delete failed:', e);
-      alert(e instanceof Error ? e.message : 'Failed to delete');
+      toast.error(e instanceof Error ? e.message : 'Failed to delete customer.');
     } finally {
       setDeleting(false);
     }

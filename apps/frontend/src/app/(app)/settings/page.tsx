@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { Check, Image as ImageIcon } from 'lucide-react';
 import { apiClient } from '@/lib/client/api';
 import { useCompanyStore } from '@/store/useCompanyStore';
+import { useToast } from '@/store/useToastStore';
 import { FormField, inputClass, selectClass } from '@/components/ui/FormField';
 import { Button } from '@/components/ui/Button';
 
@@ -71,6 +72,7 @@ async function fileToBase64(file: File) {
 
 export default function SettingsPage() {
   const { company, updateCompany } = useCompanyStore();
+  const toast = useToast();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -125,7 +127,7 @@ export default function SettingsPage() {
     const file = e.target.files?.[0];
     if (!file || !company) return;
     if (file.size > 2 * 1024 * 1024) {
-      alert('File too large. Max 2MB.');
+      toast.warning('File too large. Maximum size is 2MB.');
       return;
     }
     setLogoUploading(true);
@@ -140,7 +142,7 @@ export default function SettingsPage() {
       await updateCompany({ logo_url: uploadedLogoUrl });
     } catch (err) {
       console.error('Logo upload failed:', err);
-      alert('Upload failed. Please try again.');
+      toast.error('Logo upload failed. Please try again.');
     } finally {
       setLogoUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';

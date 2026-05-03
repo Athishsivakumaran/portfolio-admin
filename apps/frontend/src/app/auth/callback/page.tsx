@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, Suspense } from 'react';
-import { apiClient } from '@/lib/client/api';
+import { ApiRequestError, apiClient } from '@/lib/client/api';
 import { supabase } from '@/lib/supabaseClient';
 
 function CallbackHandler() {
@@ -18,7 +18,16 @@ function CallbackHandler() {
             window.location.replace(auth.role === 'admin' ? '/admin' : '/dashboard');
           } catch (caught) {
             const message = caught instanceof Error ? caught.message : 'Your account could not be opened.';
-            window.location.replace(`/?error=${encodeURIComponent(message)}`);
+            const code = caught instanceof ApiRequestError ? caught.code : '';
+            const email = session.user.email ?? '';
+            const query = new URLSearchParams({
+              error: message,
+            });
+
+            if (code) query.set('code', code);
+            if (email) query.set('email', email);
+
+            window.location.replace(`/?${query.toString()}`);
           }
         }
 

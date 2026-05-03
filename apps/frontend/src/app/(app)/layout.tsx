@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiClient } from '@/lib/client/api';
-import { supabase } from '@/lib/supabaseClient';
+import { getReadySession } from '@/lib/authSession';
 import { useCompanyStore } from '@/store/useCompanyStore';
 import { useUIStore, hydrateTheme } from '@/store/useUIStore';
 import { Sidebar } from '@/components/layout/Sidebar';
@@ -20,10 +20,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const run = async () => {
       try {
-        // getUser() validates the JWT server-side — catches stale/expired sessions
-        // that getSession() would accept from local cache.
-        const { data: { user }, error } = await supabase.auth.getUser();
-        if (!user || error) {
+        const session = await getReadySession();
+        if (!session) {
           window.location.replace('/');
           return;
         }
