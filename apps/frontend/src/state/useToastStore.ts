@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { create } from 'zustand';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
@@ -28,10 +29,10 @@ export const useToastStore = create<ToastStore>((set) => ({
 
 export function useToast() {
   const add = useToastStore(s => s.add);
-  return {
+  return useMemo(() => ({
     success: (msg: string) => add(msg, 'success'),
-    error:   (msg: string) => add(msg, 'error'),
+    error: (msg: string) => add(msg, 'error'),
     warning: (msg: string) => add(msg, 'warning'),
-    info:    (msg: string) => add(msg, 'info'),
-  };
+    info: (msg: string) => add(msg, 'info'),
+  }), [add]);
 }

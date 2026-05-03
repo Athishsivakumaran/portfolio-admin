@@ -27,6 +27,15 @@ async function loadEnv(relativePath) {
   return parseEnv(await fs.readFile(path.join(repoRoot, relativePath), "utf8"));
 }
 
+async function pathExists(relativePath) {
+  try {
+    await fs.access(path.join(repoRoot, relativePath));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function resolveEnvPath(envKey, fallbackPath) {
   const override = process.env[envKey]?.trim();
   return override && override.length > 0 ? override : fallbackPath;
@@ -34,6 +43,12 @@ function resolveEnvPath(envKey, fallbackPath) {
 
 async function ensureDir(dir) {
   await fs.mkdir(dir, { recursive: true });
+}
+
+async function emptyDir(dir) {
+  await ensureDir(dir);
+  const files = await fs.readdir(dir);
+  await Promise.all(files.map((file) => fs.rm(path.join(dir, file), { force: true, recursive: true })));
 }
 
 async function getSession(env, email, password) {
@@ -60,11 +75,11 @@ async function createContext(playwright, config, session) {
   });
 
   const context = await browser.newContext({
-    viewport: { width: 1512, height: 982 },
+    viewport: { width: 1600, height: 900 },
     deviceScaleFactor: 1,
     recordVideo: {
       dir: videoDir,
-      size: { width: 1280, height: 800 },
+      size: { width: 1600, height: 900 },
     },
   });
 
@@ -87,12 +102,14 @@ async function bootstrapCapturedSession(page, config, session) {
 async function captureAdminScreens(playwright, config, session, companyId) {
   const { browser, context } = await createContext(playwright, config, session);
   const page = await context.newPage();
+  const pageVideo = page.video();
   await bootstrapCapturedSession(page, config, session);
-  await page.goto(`${config.baseUrl}/admin`, { waitUntil: "networkidle" });
-  await page.waitForSelector("text=All Businesses");
+  await page.goto(`${config.baseUrl}/admin`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("text=Aster Consulting LLP");
+  await page.waitForTimeout(500);
   await page.screenshot({
     path: path.join(screenshotDir, "admin-overview.png"),
-    clip: { x: 0, y: 0, width: 1512, height: 430 },
+    clip: { x: 0, y: 0, width: 1600, height: 640 },
   });
 
   await page.click("text=Add Business");
@@ -113,10 +130,11 @@ async function captureAdminScreens(playwright, config, session, companyId) {
     .getByRole("button", { name: "View" })
     .click();
   await page.waitForURL(`**/admin/${companyId.id}`);
-  await page.waitForSelector("text=Team Members");
+  await page.waitForSelector("text=Arjun Mehta");
+  await page.waitForTimeout(400);
   await page.screenshot({
     path: path.join(screenshotDir, "admin-business-detail.png"),
-    clip: { x: 0, y: 0, width: 1512, height: 760 },
+    clip: { x: 210, y: 0, width: 845, height: 760 },
   });
 
   await page.click("text=Invite User");
@@ -140,31 +158,29 @@ async function captureAdminScreens(playwright, config, session, companyId) {
   await page.getByRole("button", { name: "Cancel" }).click();
   await page.waitForTimeout(300);
 
-  await page.goto(`${config.baseUrl}/admin/gst`, { waitUntil: "networkidle" });
-  await page.waitForSelector("text=GST Overview");
+  await page.goto(`${config.baseUrl}/admin/gst`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("text=BluePeak Traders");
+  await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(screenshotDir, "admin-gst.png"), fullPage: false });
 
-  await page.goto(`${config.baseUrl}/admin/access-requests`, { waitUntil: "networkidle" });
-  await page.waitForSelector("text=Access Requests");
+  await page.goto(`${config.baseUrl}/admin/access-requests`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("text=Vikram Sethi");
+  await page.waitForTimeout(400);
   await page.screenshot({
     path: path.join(screenshotDir, "admin-access-requests.png"),
     fullPage: false,
   });
 
-  await page.goto(`${config.baseUrl}/admin`, { waitUntil: "networkidle" });
+  await page.goto(`${config.baseUrl}/admin`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(800);
   await page.mouse.wheel(0, 650);
   await page.waitForTimeout(700);
 
+  await page.close();
   await context.close();
-
-  const videos = await fs.readdir(videoDir);
-  const latest = videos
-    .map((file) => ({ file, time: fs.stat(path.join(videoDir, file)).then((stat) => stat.mtimeMs) }));
-  const resolved = await Promise.all(latest.map(async ({ file, time }) => ({ file, time: await time })));
-  const newest = resolved.sort((a, b) => b.time - a.time)[0]?.file;
-  if (newest) {
-    await fs.rename(path.join(videoDir, newest), path.join(videoDir, "admin-walkthrough.webm")).catch(() => null);
+  if (pageVideo) {
+    await fs.rm(path.join(videoDir, "admin-walkthrough.webm"), { force: true });
+    await pageVideo.saveAs(path.join(videoDir, "admin-walkthrough.webm"));
   }
 
   await browser.close();
@@ -173,64 +189,68 @@ async function captureAdminScreens(playwright, config, session, companyId) {
 async function captureOwnerScreens(playwright, config, session) {
   const { browser, context } = await createContext(playwright, config, session);
   const page = await context.newPage();
+  const pageVideo = page.video();
   await bootstrapCapturedSession(page, config, session);
-  await page.goto(`${config.baseUrl}/dashboard`, { waitUntil: "networkidle" });
+  await page.goto(`${config.baseUrl}/dashboard`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector("text=Dashboard");
   await page.screenshot({ path: path.join(screenshotDir, "app-dashboard.png"), fullPage: false });
 
-  await page.goto(`${config.baseUrl}/sales`, { waitUntil: "networkidle" });
-  await page.waitForSelector("text=No invoices found", { state: "detached", timeout: 15000 }).catch(() => null);
-  await page.waitForSelector("text=Invoice");
+  await page.goto(`${config.baseUrl}/sales`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("text=All (1)", { timeout: 20000 });
+  await page.waitForSelector("text=Nimbus Retail Pvt Ltd", { timeout: 20000 });
+  await page.waitForSelector("text=Loading...", { state: "detached", timeout: 20000 }).catch(() => null);
+  await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(screenshotDir, "app-sales.png"), fullPage: false });
 
-  await page.goto(`${config.baseUrl}/purchases`, { waitUntil: "networkidle" });
-  await page.waitForSelector("text=Purchases");
+  await page.goto(`${config.baseUrl}/purchases`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("text=Metro Supply House", { timeout: 20000 });
+  await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(screenshotDir, "app-purchases.png"), fullPage: false });
 
-  await page.goto(`${config.baseUrl}/reports`, { waitUntil: "networkidle" });
-  await page.waitForSelector("text=Reports");
+  await page.goto(`${config.baseUrl}/reports`, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("text=Nimbus Retail Pvt Ltd", { timeout: 20000 });
+  await page.waitForTimeout(400);
   await page.screenshot({ path: path.join(screenshotDir, "app-reports.png"), fullPage: false });
 
-  await page.goto(`${config.baseUrl}/settings`, { waitUntil: "networkidle" });
+  await page.goto(`${config.baseUrl}/settings`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector("text=Company Settings");
   await page.screenshot({ path: path.join(screenshotDir, "app-settings.png"), fullPage: false });
 
-  await page.goto(`${config.baseUrl}/sales`, { waitUntil: "networkidle" });
+  await page.goto(`${config.baseUrl}/sales`, { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(800);
   await page.mouse.wheel(0, 450);
   await page.waitForTimeout(700);
 
+  await page.close();
   await context.close();
-
-  const videos = await fs.readdir(videoDir);
-  const latest = videos
-    .map((file) => ({ file, time: fs.stat(path.join(videoDir, file)).then((stat) => stat.mtimeMs) }));
-  const resolved = await Promise.all(latest.map(async ({ file, time }) => ({ file, time: await time })));
-  const candidates = resolved.sort((a, b) => b.time - a.time).map((entry) => entry.file);
-  const ownerVideo = candidates.find((file) => file !== "admin-walkthrough.webm");
-  if (ownerVideo) {
-    await fs.rename(path.join(videoDir, ownerVideo), path.join(videoDir, "operations-walkthrough.webm")).catch(() => null);
+  if (pageVideo) {
+    await fs.rm(path.join(videoDir, "operations-walkthrough.webm"), { force: true });
+    await pageVideo.saveAs(path.join(videoDir, "operations-walkthrough.webm"));
   }
 
   await browser.close();
 }
 
-const backendEnvFile = resolveEnvPath("BACKEND_ENV_FILE", "apps/backend/.env");
-const frontendEnvFile = resolveEnvPath("FRONTEND_ENV_FILE", "apps/frontend/.env");
+const preferredBackendEnv = (await pathExists("apps/backend/.env.demo")) ? "apps/backend/.env.demo" : "apps/backend/.env";
+const preferredFrontendEnv = (await pathExists("apps/frontend/.env.demo")) ? "apps/frontend/.env.demo" : "apps/frontend/.env";
+const backendEnvFile = resolveEnvPath("BACKEND_ENV_FILE", preferredBackendEnv);
+const frontendEnvFile = resolveEnvPath("FRONTEND_ENV_FILE", preferredFrontendEnv);
 const backendEnv = await loadEnv(backendEnvFile);
 const frontendEnv = await loadEnv(frontendEnvFile);
 
 const config = {
-  baseUrl: "http://localhost:3000",
+  baseUrl: process.env.DEMO_FRONTEND_BASE_URL?.trim() || "http://localhost:3000",
   supabaseUrl: backendEnv.SUPABASE_URL,
   anonKey: backendEnv.SUPABASE_ANON_KEY,
 };
 
-const adminSession = await getSession(backendEnv, "client-admin-demo@profitkeeper.app", "DemoPass_20260503!");
-const ownerSession = await getSession(backendEnv, "aster-owner-demo@profitkeeper.app", "DemoPass_20260503!");
+const adminSession = await getSession(backendEnv, "portfolio.admin@profitkeeper.example", "DemoPass_20260503!");
+const ownerSession = await getSession(backendEnv, "neha.sharma@asterconsulting.example", "DemoPass_20260503!");
 
 await ensureDir(screenshotDir);
 await ensureDir(videoDir);
+await emptyDir(screenshotDir);
+await emptyDir(videoDir);
 
 const seedDataPath = path.join(repoRoot, ".client-demo-seed.json");
 let seedData = null;
@@ -248,6 +268,12 @@ const playwright = await import("playwright-core");
 
 await captureAdminScreens(playwright, config, adminSession, companyId);
 await captureOwnerScreens(playwright, config, ownerSession);
+
+for (const file of await fs.readdir(videoDir)) {
+  if (file.startsWith("page@") && file.endsWith(".webm")) {
+    await fs.rm(path.join(videoDir, file), { force: true });
+  }
+}
 
 console.log(
   JSON.stringify(

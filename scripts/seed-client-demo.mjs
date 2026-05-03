@@ -27,6 +27,15 @@ async function loadEnv(relativePath) {
   return parseEnvFile(raw);
 }
 
+async function pathExists(relativePath) {
+  try {
+    await fs.access(path.join(repoRoot, relativePath));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function resolveEnvPath(envKey, fallbackPath) {
   const override = process.env[envKey]?.trim();
   return override && override.length > 0 ? override : fallbackPath;
@@ -121,6 +130,43 @@ async function ensureAuthUser(adminClient, dbClient, { email, password, fullName
   return userId;
 }
 
+async function ensureOrMigrateAuthUser(adminClient, dbClient, { email, aliases = [], password, fullName }) {
+  const allEmails = [email, ...aliases].map((entry) => entry.toLowerCase());
+  const lookup = await dbClient.query(
+    "select id::text, email from auth.users where lower(email) = any($1::text[]) order by case when lower(email) = $2 then 0 else 1 end limit 1",
+    [allEmails, email.toLowerCase()],
+  );
+
+  const existing = lookup.rows[0] ?? null;
+  if (!existing) {
+    return ensureAuthUser(adminClient, dbClient, { email, password, fullName });
+  }
+
+  const userId = existing.id;
+  const { error } = await adminClient.auth.admin.updateUserById(userId, {
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { full_name: fullName, name: fullName },
+    ban_duration: "none",
+  });
+  if (error) throw new Error(`Failed to update auth user ${email}: ${error.message}`);
+
+  await dbClient.query(
+    `
+      update public.user_profiles
+      set
+        email = $2,
+        full_name = $3,
+        updated_at = now()
+      where id = $1
+    `,
+    [userId, email, fullName],
+  );
+
+  return userId;
+}
+
 async function upsertAdminProfile(dbClient, { userId, email, fullName }) {
   await dbClient.query(
     `
@@ -141,6 +187,60 @@ async function upsertAdminProfile(dbClient, { userId, email, fullName }) {
     `,
     [userId, fullName, email],
   );
+}
+
+async function resetCompanyData(dbClient, companyId) {
+  await dbClient.query(
+    `
+      delete from credit_note_line_items
+      where credit_note_id in (
+        select id from credit_notes where company_id = $1
+      )
+    `,
+    [companyId],
+  );
+  await dbClient.query("delete from credit_notes where company_id = $1", [companyId]);
+  await dbClient.query("delete from receipts where company_id = $1", [companyId]);
+  await dbClient.query("delete from payments where company_id = $1", [companyId]);
+  await dbClient.query(
+    `
+      delete from invoice_line_items
+      where invoice_id in (
+        select id from invoices where company_id = $1
+      )
+    `,
+    [companyId],
+  );
+  await dbClient.query("delete from invoices where company_id = $1", [companyId]);
+  await dbClient.query("delete from bills where company_id = $1", [companyId]);
+  await dbClient.query("delete from customers where company_id = $1", [companyId]);
+  await dbClient.query("delete from vendors where company_id = $1", [companyId]);
+  await dbClient.query("delete from gst_filings where company_id = $1", [companyId]);
+}
+
+async function cleanupLegacySmokeDemoData(dbClient) {
+  const result = await dbClient.query(
+    `
+      select id::text as id, email
+      from companies
+      where name ilike 'Smoke Demo %'
+      order by created_at
+    `,
+  );
+
+  if (result.rows.length === 0) return;
+
+  const companyIds = result.rows.map((row) => row.id);
+
+  for (const companyId of companyIds) {
+    await resetCompanyData(dbClient, companyId);
+  }
+
+  await dbClient.query("delete from document_sequences where company_id = any($1::uuid[])", [companyIds]);
+  await dbClient.query("delete from numbering_settings where company_id = any($1::uuid[])", [companyIds]);
+  await dbClient.query("delete from user_profiles where company_id = any($1::uuid[])", [companyIds]);
+  await dbClient.query("delete from companies where id = any($1::uuid[])", [companyIds]);
+  await dbClient.query("delete from auth.users where lower(email) like 'smoke-%'");
 }
 
 async function signIn(anonClient, { email, password }) {
@@ -171,7 +271,32 @@ async function findCompanyIdByName(dbClient, name) {
 
 async function createCompany(adminApi, dbClient, definition) {
   const existingId = await findCompanyIdByName(dbClient, definition.name);
-  if (existingId) return existingId;
+  if (existingId) {
+    await dbClient.query(
+      `
+        update companies
+        set
+          owner_name = $2,
+          business_type = $3,
+          gstin = $4,
+          state = $5,
+          phone = $6,
+          email = $7,
+          updated_at = now()
+        where id = $1
+      `,
+      [
+        existingId,
+        definition.ownerName,
+        definition.businessType,
+        definition.gstin,
+        definition.state,
+        definition.phone,
+        definition.ownerEmail,
+      ],
+    );
+    return existingId;
+  }
 
   const created = await adminApi.request(
     "POST",
@@ -403,7 +528,7 @@ async function seedAccessRequests(dbClient) {
   const demoRequests = [
     {
       requested_name: "Ritika Mehra",
-      email: "ritika.followup.demo@profitkeeper.app",
+      email: "ritika.mehra@nexusretail.example",
       phone: "9876501001",
       status: "open",
       reviewed_by: null,
@@ -411,7 +536,7 @@ async function seedAccessRequests(dbClient) {
     },
     {
       requested_name: "Vikram Sethi",
-      email: "vikram.followup.demo@profitkeeper.app",
+      email: "vikram.sethi@urbanliving.example",
       phone: "9876501002",
       status: "open",
       reviewed_by: null,
@@ -419,7 +544,7 @@ async function seedAccessRequests(dbClient) {
     },
     {
       requested_name: "Neeraj Bhat",
-      email: "neeraj.followup.demo@profitkeeper.app",
+      email: "neeraj.bhat@easternmills.example",
       phone: "9876501003",
       status: "reviewed",
       reviewed_by: null,
@@ -427,9 +552,15 @@ async function seedAccessRequests(dbClient) {
     },
   ];
 
+  const legacyEmails = [
+    "ritika.followup.demo@profitkeeper.app",
+    "vikram.followup.demo@profitkeeper.app",
+    "neeraj.followup.demo@profitkeeper.app",
+  ];
+
   await dbClient.query(
     `delete from access_requests where lower(email) = any($1::text[])`,
-    [demoRequests.map((request) => request.email.toLowerCase())],
+    [[...legacyEmails, ...demoRequests.map((request) => request.email.toLowerCase())]],
   );
 
   for (const request of demoRequests) {
@@ -459,10 +590,12 @@ async function seedAccessRequests(dbClient) {
   }
 }
 
-const backendEnvFile = resolveEnvPath("BACKEND_ENV_FILE", "apps/backend/.env");
+const preferredBackendEnv = (await pathExists("apps/backend/.env.demo")) ? "apps/backend/.env.demo" : "apps/backend/.env";
+const backendEnvFile = resolveEnvPath("BACKEND_ENV_FILE", preferredBackendEnv);
 const backendFileEnv = await loadEnv(backendEnvFile);
+const frontendAppUrl = process.env.DEMO_FRONTEND_BASE_URL?.trim() || backendFileEnv.APP_URL || "http://localhost:3000";
 const backendEnv = {
-  baseUrl: "http://localhost:4000",
+  baseUrl: process.env.DEMO_BACKEND_BASE_URL?.trim() || `http://localhost:${backendFileEnv.PORT || "4000"}`,
   supabaseUrl: backendFileEnv.SUPABASE_URL,
   anonKey: backendFileEnv.SUPABASE_ANON_KEY,
   serviceRoleKey: backendFileEnv.SUPABASE_SERVICE_ROLE_KEY,
@@ -490,12 +623,36 @@ const today = new Date().toISOString().slice(0, 10);
 const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 const accounts = {
-  admin: { email: "client-admin-demo@profitkeeper.app", fullName: "Client Admin Demo" },
-  asterOwner: { email: "aster-owner-demo@profitkeeper.app", fullName: "Neha Sharma" },
-  asterAccountant: { email: "aster-accountant-demo@profitkeeper.app", fullName: "Arjun Mehta" },
-  asterViewer: { email: "aster-viewer-demo@profitkeeper.app", fullName: "Kavya Rao" },
-  blueOwner: { email: "bluepeak-owner-demo@profitkeeper.app", fullName: "Rohit Jain" },
-  cedarOwner: { email: "cedar-owner-demo@profitkeeper.app", fullName: "Meera Pillai" },
+  admin: {
+    email: "portfolio.admin@profitkeeper.example",
+    aliases: ["client-admin-demo@profitkeeper.app"],
+    fullName: "Portfolio Admin",
+  },
+  asterOwner: {
+    email: "neha.sharma@asterconsulting.example",
+    aliases: ["aster-owner-demo@profitkeeper.app"],
+    fullName: "Neha Sharma",
+  },
+  asterAccountant: {
+    email: "arjun.mehta@asterconsulting.example",
+    aliases: ["aster-accountant-demo@profitkeeper.app"],
+    fullName: "Arjun Mehta",
+  },
+  asterViewer: {
+    email: "kavya.rao@asterconsulting.example",
+    aliases: ["aster-viewer-demo@profitkeeper.app"],
+    fullName: "Kavya Rao",
+  },
+  blueOwner: {
+    email: "rohit.jain@bluepeaktraders.example",
+    aliases: ["bluepeak-owner-demo@profitkeeper.app"],
+    fullName: "Rohit Jain",
+  },
+  cedarOwner: {
+    email: "meera.pillai@cedarmanufacturing.example",
+    aliases: ["cedar-owner-demo@profitkeeper.app"],
+    fullName: "Meera Pillai",
+  },
 };
 
 const companies = [
@@ -533,10 +690,12 @@ const companies = [
 
 try {
   await dbClient.connect();
+  await cleanupLegacySmokeDemoData(dbClient);
   await ensureBucket(adminClient, "company-logos");
 
-  const adminUserId = await ensureAuthUser(adminClient, dbClient, {
+  const adminUserId = await ensureOrMigrateAuthUser(adminClient, dbClient, {
     email: accounts.admin.email,
+    aliases: accounts.admin.aliases,
     password,
     fullName: accounts.admin.fullName,
   });
@@ -548,8 +707,9 @@ try {
 
   for (const account of Object.values(accounts)) {
     if (account.email === accounts.admin.email) continue;
-    await ensureAuthUser(adminClient, dbClient, {
+    await ensureOrMigrateAuthUser(adminClient, dbClient, {
       email: account.email,
+      aliases: account.aliases,
       password,
       fullName: account.fullName,
     });
@@ -563,6 +723,7 @@ try {
   const companyIds = {};
   for (const definition of companies) {
     companyIds[definition.key] = await createCompany(adminApi, dbClient, definition);
+    await resetCompanyData(dbClient, companyIds[definition.key]);
   }
 
   await ensureBusinessUser(adminApi, companyIds.aster, {
@@ -630,16 +791,16 @@ try {
     amounts: {
       invoiceDescription: "Monthly bookkeeping retainer",
       invoiceTaxable: 125000,
-      invoiceNotes: "Healthy active demo account",
-      receiptNarration: "Advance payment received",
+      invoiceNotes: "Monthly bookkeeping and MIS support",
+      receiptNarration: "Retainer payment received",
       receiptAmount: 98000,
       billAccount: "Software & tools",
       billTaxable: 18000,
       billNotes: "Annual SaaS renewal",
-      paymentNarration: "Vendor settlement",
+      paymentNarration: "Software vendor settlement",
       paymentAmount: 12000,
       creditTaxable: 5000,
-      creditReason: "Courtesy adjustment",
+      creditReason: "Service quality adjustment",
     },
   });
 
@@ -672,8 +833,8 @@ try {
     amounts: {
       invoiceDescription: "Electronics distribution batch",
       invoiceTaxable: 48000,
-      invoiceNotes: "Watch account demo",
-      receiptNarration: "Partial collection",
+      invoiceNotes: "Trading cycle dispatch invoice",
+      receiptNarration: "Partial collection received",
       receiptAmount: 25000,
       billAccount: "Freight",
       billTaxable: 18000,
@@ -714,8 +875,8 @@ try {
     amounts: {
       invoiceDescription: "Custom fabrication order",
       invoiceTaxable: 30000,
-      invoiceNotes: "Risk account demo",
-      receiptNarration: "Small partial receipt",
+      invoiceNotes: "Fabrication order under follow-up",
+      receiptNarration: "Initial receipt received",
       receiptAmount: 8000,
       billAccount: "Raw materials",
       billTaxable: 52000,
@@ -729,7 +890,7 @@ try {
   await ageCompanyActivity(dbClient, companyIds.cedar, 21);
   await seedAccessRequests(dbClient);
 
-  const magicLink = await generateMagicLink(adminClient, accounts.admin.email, "http://localhost:3000/auth/callback");
+  const magicLink = await generateMagicLink(adminClient, accounts.admin.email, `${frontendAppUrl}/auth/callback`);
 
   const result = {
     ok: true,
