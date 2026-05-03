@@ -399,6 +399,66 @@ async function ageCompanyActivity(dbClient, companyId, daysAgo) {
   await dbClient.query("update payments set created_at = now() - $2::interval where company_id = $1", [companyId, interval]);
 }
 
+async function seedAccessRequests(dbClient) {
+  const demoRequests = [
+    {
+      requested_name: "Ritika Mehra",
+      email: "ritika.followup.demo@profitkeeper.app",
+      phone: "9876501001",
+      status: "open",
+      reviewed_by: null,
+      reviewed_at: null,
+    },
+    {
+      requested_name: "Vikram Sethi",
+      email: "vikram.followup.demo@profitkeeper.app",
+      phone: "9876501002",
+      status: "open",
+      reviewed_by: null,
+      reviewed_at: null,
+    },
+    {
+      requested_name: "Neeraj Bhat",
+      email: "neeraj.followup.demo@profitkeeper.app",
+      phone: "9876501003",
+      status: "reviewed",
+      reviewed_by: null,
+      reviewed_at: new Date().toISOString(),
+    },
+  ];
+
+  await dbClient.query(
+    `delete from access_requests where lower(email) = any($1::text[])`,
+    [demoRequests.map((request) => request.email.toLowerCase())],
+  );
+
+  for (const request of demoRequests) {
+    await dbClient.query(
+      `
+        insert into access_requests (
+          requested_name,
+          email,
+          phone,
+          status,
+          reviewed_by,
+          reviewed_at,
+          created_at,
+          updated_at
+        )
+        values ($1, $2, $3, $4, $5, $6, now(), now())
+      `,
+      [
+        request.requested_name,
+        request.email,
+        request.phone,
+        request.status,
+        request.reviewed_by,
+        request.reviewed_at,
+      ],
+    );
+  }
+}
+
 const backendEnvFile = resolveEnvPath("BACKEND_ENV_FILE", "apps/backend/.env");
 const backendFileEnv = await loadEnv(backendEnvFile);
 const backendEnv = {
@@ -667,6 +727,7 @@ try {
     },
   });
   await ageCompanyActivity(dbClient, companyIds.cedar, 21);
+  await seedAccessRequests(dbClient);
 
   const magicLink = await generateMagicLink(adminClient, accounts.admin.email, "http://localhost:3000/auth/callback");
 

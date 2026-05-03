@@ -89,13 +89,29 @@ async function captureAdminScreens(playwright, config, session, companyId) {
   const page = await context.newPage();
   await bootstrapCapturedSession(page, config, session);
   await page.goto(`${config.baseUrl}/admin`, { waitUntil: "networkidle" });
-  await page.waitForSelector("text=All Clients");
+  await page.waitForSelector("text=All Businesses");
   await page.screenshot({
     path: path.join(screenshotDir, "admin-overview.png"),
     clip: { x: 0, y: 0, width: 1512, height: 430 },
   });
 
-  await page.click(`text=${companyId.name}`);
+  await page.click("text=Add Business");
+  await page.waitForSelector("text=Business Name");
+  await page.fill('input[placeholder="Acme Pvt Ltd"]', "Northwind Advisory LLP");
+  await page.fill('input[placeholder="Rajesh Kumar"]', "Anita Iyer");
+  await page.fill('input[placeholder="Retail / SaaS / …"]', "Advisory");
+  await page.fill('input[placeholder="contact@business.com"]', "anita@northwind.example");
+  await page.screenshot({
+    path: path.join(screenshotDir, "admin-add-business-modal.png"),
+    fullPage: false,
+  });
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.waitForTimeout(300);
+
+  await page
+    .locator("tr", { hasText: companyId.name })
+    .getByRole("button", { name: "View" })
+    .click();
   await page.waitForURL(`**/admin/${companyId.id}`);
   await page.waitForSelector("text=Team Members");
   await page.screenshot({
@@ -103,9 +119,37 @@ async function captureAdminScreens(playwright, config, session, companyId) {
     clip: { x: 0, y: 0, width: 1512, height: 760 },
   });
 
+  await page.click("text=Invite User");
+  await page.waitForSelector("text=Invite Business User");
+  await page.fill('input[placeholder="Ananya Sharma"]', "Kiran Rao");
+  await page.fill('input[placeholder="ananya@client.com"]', "kiran@aster.example");
+  await page.selectOption("select", "viewer");
+  await page.screenshot({
+    path: path.join(screenshotDir, "admin-invite-user-modal.png"),
+    fullPage: false,
+  });
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.waitForTimeout(300);
+
+  await page.getByRole("button", { name: "Edit" }).first().click();
+  await page.waitForSelector("text=Edit Team Member");
+  await page.screenshot({
+    path: path.join(screenshotDir, "admin-edit-user-modal.png"),
+    fullPage: false,
+  });
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.waitForTimeout(300);
+
   await page.goto(`${config.baseUrl}/admin/gst`, { waitUntil: "networkidle" });
   await page.waitForSelector("text=GST Overview");
   await page.screenshot({ path: path.join(screenshotDir, "admin-gst.png"), fullPage: false });
+
+  await page.goto(`${config.baseUrl}/admin/access-requests`, { waitUntil: "networkidle" });
+  await page.waitForSelector("text=Access Requests");
+  await page.screenshot({
+    path: path.join(screenshotDir, "admin-access-requests.png"),
+    fullPage: false,
+  });
 
   await page.goto(`${config.baseUrl}/admin`, { waitUntil: "networkidle" });
   await page.waitForTimeout(800);
