@@ -1,0 +1,876 @@
+# ProfitKeeper — Full UI Redesign Prompt
+# Project: C:/Projects/Portfolio-Admin/portfolio-admin/
+# DESIGN BRIEF (based on reference UI + owner decisions):
+#   Font:          Switch from Plus Jakarta Sans → DM Sans
+#   Primary:       Keep #1A6B4A (dark green) — no colour change
+#   Sidebar:       Keep dark (#1a1a2e) — premium differentiator
+#   Background:    Switch from #F5F4F1 (warm off-white) → #F7F8FA (cool light grey)
+#   Cards:         border-radius 16px (up from 10-12px)
+#   KPI cards:     Reference style — icon circle left, large value, trend below
+#   Topbar:        Minimal — page title + action buttons only (no search bar)
+#   Scope:         All 6 pages + all global components
+#
+# RULES:
+#   - This is a Next.js 14 app with Tailwind CSS
+#   - DO NOT change any routing, Supabase queries, TypeScript types, or logic
+#   - DO NOT touch components/pdf/, hooks/useInvoicePDF.ts, lib/buildInvoicePDF.ts
+#   - Read every file fully before editing
+#   - Make all changes in one pass per file
+#   - After font change, update next.config or layout.tsx where Google Fonts are loaded
+
+---
+
+## STEP 1 — FONT SWITCH: Plus Jakarta Sans → DM Sans
+
+Find where Google Fonts are loaded (likely app/layout.tsx or similar).
+
+REPLACE the font import with:
+```html
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+```
+
+In tailwind.config.js or tailwind.config.ts, update fontFamily:
+```js
+fontFamily: {
+  sans: ['DM Sans', 'sans-serif'],
+  mono: ['JetBrains Mono', 'monospace'],
+},
+```
+
+In globals.css or index.css, update body:
+```css
+body {
+  font-family: 'DM Sans', sans-serif;
+  background-color: #F7F8FA;
+  color: #1A1D23;
+  -webkit-font-smoothing: antialiased;
+}
+```
+
+---
+
+## STEP 2 — GLOBAL DESIGN TOKENS
+
+Update these values everywhere they appear across all component files.
+
+### Colour tokens (replace old values with new)
+
+```
+OLD → NEW
+
+Background:
+  #F5F4F1  →  #F7F8FA   (cool light grey — cleaner, more modern)
+  #F5F4F0  →  #F7F8FA
+
+Text:
+  #18171A  →  #1A1D23   (slightly cooler near-black)
+  #6A6870  →  #6B7280   (standard cool grey)
+  #A09EA8  →  #9CA3AF   (lighter hint text)
+
+Borders:
+  #E2DFD8  →  #E5E7EB   (cool grey border)
+  #EEEDE8  →  #F3F4F6   (secondary surface)
+
+Cards:
+  background: #FFFFFF   (unchanged)
+  border: 1px solid #E5E7EB
+  border-radius: 16px   (was 10px/12px)
+  box-shadow: 0 1px 4px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04)
+
+Primary (unchanged):
+  #1A6B4A  →  #1A6B4A
+  #EAF4EF  →  #EAF4EF
+  #155c3e  →  #155c3e
+
+Status colours (unchanged):
+  Red:   #C13535
+  Amber: #A8560A
+  Blue:  #1B4F82
+  Green: #1A6B4A
+```
+
+### Border radius tokens
+
+```
+Cards / modals:     16px   (was 10-12px)
+Buttons:            10px   (was 6px)
+Badges / pills:     20px   (unchanged)
+Inputs:             10px   (was 6-7px)
+Table containers:   16px
+Small elements:     8px
+```
+
+### Elevation (card shadows)
+
+```
+Level 1 (cards):      0 1px 4px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04)
+Level 2 (modals):     0 8px 32px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.06)
+Level 3 (dropdowns):  0 4px 16px rgba(0,0,0,0.10), 0 2px 4px rgba(0,0,0,0.06)
+```
+
+---
+
+## STEP 3 — SIDEBAR REDESIGN
+
+File: components/layout/Sidebar.tsx (or similar)
+
+The sidebar STAYS dark (#1a1a2e). Apply these refinements:
+
+```
+Width: 220px (slight increase from 216px)
+Background: #1a1a2e (unchanged)
+
+Logo section:
+  padding: 20px 18px 16px
+  Logo icon: 32px × 32px, bg #1A6B4A, border-radius 10px
+  App name: DM Sans, 16px, font-weight 700, color #FFFFFF
+  Tagline below name: 10px, color rgba(255,255,255,0.35), letter-spacing 0.5px
+
+Company chip:
+  margin: 10px 12px 4px
+  padding: 10px 12px
+  background: rgba(255,255,255,0.06)
+  border: 1px solid rgba(255,255,255,0.10)
+  border-radius: 12px
+  Company name: 13px, font-weight 600, color rgba(255,255,255,0.88)
+  GSTIN: 10px, monospace, color rgba(255,255,255,0.32)
+
+Section labels (OVERVIEW, TRANSACTIONS, INSIGHTS):
+  font-size: 10px
+  font-weight: 600
+  color: rgba(255,255,255,0.28)
+  letter-spacing: 1.2px
+  text-transform: uppercase
+  padding: 16px 18px 5px
+
+Nav items:
+  padding: 9px 14px
+  border-radius: 10px
+  margin-bottom: 2px
+  gap: 10px
+  font-size: 13.5px
+  font-weight: 500
+  color: rgba(255,255,255,0.55)
+  transition: all 0.15s ease
+
+  Hover:
+    background: rgba(255,255,255,0.07)
+    color: rgba(255,255,255,0.85)
+
+  Active:
+    background: rgba(26,107,74,0.22)
+    color: #4ade80
+    border-left: 2px solid #1A6B4A
+    font-weight: 600
+
+  Icon: 16px × 16px, opacity 0.7 (active: opacity 1)
+
+  Badge (unread count):
+    background: #ef4444
+    color: white
+    font-size: 10px
+    padding: 1px 6px
+    border-radius: 20px
+    font-family: monospace
+    margin-left: auto
+
+Sidebar footer:
+  border-top: 1px solid rgba(255,255,255,0.08)
+  padding: 14px
+  User row: avatar (30px circle, bg #1A6B4A) + name + role
+  FY badge: bg rgba(26,107,74,0.2), color #4ade80, monospace, 11px
+```
+
+---
+
+## STEP 4 — TOPBAR REDESIGN
+
+File: components/layout/Topbar.tsx (or similar)
+
+```
+Height: 64px (was 50-52px)
+Background: #FFFFFF
+Border-bottom: 1px solid #E5E7EB
+Padding: 0 28px
+Display: flex, align-items: center
+
+Left side:
+  Page title: DM Sans, 20px, font-weight 700, color #1A1D23, letter-spacing -0.3px
+  Page subtitle (optional): 13px, color #9CA3AF, margin-left 10px
+
+Right side (no search bar — buttons only):
+  Notification bell icon: 20px, color #6B7280, hover color #1A1D23
+    Badge if alerts: 6px red dot top-right
+  Divider: 1px solid #E5E7EB, height 20px
+  Primary action button (e.g. "+ New Invoice")
+  Secondary action button (e.g. "Export")
+
+Button styles (updated):
+  Primary: bg #1A6B4A, color white, border-radius 10px,
+           padding 9px 18px, font-size 13.5px, font-weight 600
+           hover: bg #155c3e
+           icon: 14px, margin-right 6px
+  Secondary: bg white, color #1A1D23, border: 1px solid #E5E7EB,
+             border-radius 10px, same padding
+             hover: bg #F7F8FA
+```
+
+---
+
+## STEP 5 — DASHBOARD PAGE REDESIGN
+
+File: app/(app)/dashboard/page.tsx (or similar)
+
+### Duration filter pills
+
+```
+Container: display flex, gap 6px, margin-bottom 20px
+
+Each pill:
+  padding: 7px 16px
+  border-radius: 20px
+  font-size: 13px
+  font-weight: 500
+
+  Inactive: bg #FFFFFF, border 1px solid #E5E7EB, color #6B7280
+            hover: border-color #1A6B4A, color #1A6B4A
+  Active:   bg #1A6B4A, color white, border none
+            box-shadow: 0 2px 8px rgba(26,107,74,0.25)
+```
+
+### KPI Cards — FULL REDESIGN (reference style)
+
+8 cards in 2 rows of 4. Each card is completely redesigned.
+
+```
+Card container:
+  background: #FFFFFF
+  border: 1px solid #E5E7EB
+  border-radius: 16px
+  padding: 20px
+  box-shadow: 0 1px 4px rgba(0,0,0,0.06)
+  display: flex
+  flex-direction: column
+  gap: 12px
+
+TOP ROW — icon circle + label + 3-dot menu:
+  display: flex, align-items: center, justify-content: space-between
+
+  Icon circle:
+    width: 44px, height: 44px
+    border-radius: 12px
+    display: flex, align-items: center, justify-content: center
+    Icon: 20px SVG from lucide-react
+
+    Colour per card:
+      Sales:       bg #EAF4EF, icon color #1A6B4A   (TrendingUp icon)
+      Expenses:    bg #FEF4E8, icon color #A8560A   (ShoppingCart icon)
+      Margin:      bg #F3EEFE, icon color #6D28D9   (BarChart2 icon)
+      Cash:        bg #EBF2FB, icon color #1B4F82   (Landmark icon)
+      Receivables: bg #EBF2FB, icon color #1B4F82   (ArrowDownLeft icon)
+      Payables:    bg #FDF0EF, icon color #C13535   (ArrowUpRight icon)
+      GST Payable: bg #FEF4E8, icon color #A8560A   (Receipt icon)
+      Compliance:  bg #EAF4EF, icon color #1A6B4A   (ShieldCheck icon)
+
+  Label:
+    font-size: 13px
+    font-weight: 500
+    color: #6B7280
+
+  3-dot menu button:
+    16px, color #9CA3AF, hover color #6B7280
+
+MIDDLE ROW — large value:
+  font-size: 28px
+  font-weight: 700
+  font-family: DM Sans (not monospace — reference style)
+  color: #1A1D23
+  letter-spacing: -0.5px
+
+  Special cases:
+    Margin (percentage): use same large style
+    Compliance (text "All Clear" / "Review"): 20px, font-weight 600
+
+BOTTOM ROW — trend indicator:
+  display: flex, align-items: center, gap: 6px
+
+  Trend badge:
+    padding: 3px 8px
+    border-radius: 20px
+    font-size: 12px
+    font-weight: 600
+
+    Positive trend:  bg #EAF4EF, color #1A6B4A
+                     icon: TrendingUp 12px
+                     text: "+8% vs last month"
+    Negative trend:  bg #FDF0EF, color #C13535
+                     icon: TrendingDown 12px
+                     text: "-2% vs last month"
+    Neutral:         bg #F3F4F6, color #6B7280
+                     text: "No change"
+
+  Sub-text:
+    font-size: 12px
+    color: #9CA3AF
+
+Row labels above each row of 4 cards:
+  font-size: 11px, font-weight: 600, color: #9CA3AF,
+  text-transform: uppercase, letter-spacing: 0.8px
+  margin-bottom: 8px
+
+  Row 1: "Business Performance"
+  Row 2: "Obligations"
+```
+
+### Financial chart card
+
+```
+Card: bg white, border-radius 16px, padding 20px, border 1px solid #E5E7EB
+
+Header row:
+  Left: "Financial Overview" (15px, font-weight 700, #1A1D23)
+        "Last 6 months" (12px, #9CA3AF, margin-top 2px)
+  Right: Period toggle pills (Revenue vs Expenses | Cash Flow)
+         Same pill style as duration filter
+
+Chart (recharts):
+  Revenue line:  #1A6B4A, strokeWidth 2.5, dot: false
+  Expenses line: #C13535, strokeWidth 2, strokeDasharray "4 4", dot: false
+  Grid lines: #F3F4F6, horizontal only
+  X-axis: 11px, DM Sans, #9CA3AF
+  Y-axis: 11px, DM Sans, #9CA3AF
+  Tooltip:
+    bg white, border 1px solid #E5E7EB, border-radius 10px
+    padding 10px 14px
+    font DM Sans, amounts in DM Sans (not monospace)
+    shadow: 0 4px 12px rgba(0,0,0,0.08)
+
+Area fill (optional, subtle):
+  Revenue: fill #EAF4EF, fillOpacity 0.4
+```
+
+### Needs Attention panel
+
+```
+Card: bg white, border-radius 16px, padding 20px
+
+Header: "Needs Attention" (14px, font-weight 700) +
+        count badge (bg #FDF0EF, color #C13535, border-radius 20px, 11px)
+
+Each alert item:
+  padding: 10px 0
+  border-bottom: 1px solid #F3F4F6
+  last item: no border
+  display: flex, align-items: flex-start, gap: 10px
+
+  Dot: 8px circle
+    Overdue:  #C13535
+    Due soon: #A8560A
+    Info:     #1B4F82
+
+  Content:
+    Title: 13px, font-weight 600, #1A1D23
+    Sub:   12px, #9CA3AF, margin-top 2px
+
+  Hover: background #F7F8FA, border-radius 8px, cursor pointer
+```
+
+### Recent tables (Recent Invoices + Recent Receipts)
+
+```
+Card: bg white, border-radius 16px, overflow hidden
+
+Header: padding 16px 20px, border-bottom 1px solid #F3F4F6
+  Title: 14px, font-weight 700, #1A1D23
+  "View all" link: 13px, #1A6B4A, font-weight 500
+
+Table:
+  thead th:
+    padding: 10px 20px
+    font-size: 11px, font-weight: 600, uppercase, letter-spacing: 0.6px
+    color: #9CA3AF
+    background: #F9FAFB
+    border-bottom: 1px solid #F3F4F6
+
+  tbody td:
+    padding: 12px 20px
+    font-size: 13.5px
+    color: #1A1D23
+    border-bottom: 1px solid #F9FAFB
+
+  tbody tr:hover: background #F9FAFB
+
+  Last row: no border-bottom
+```
+
+---
+
+## STEP 6 — STATUS BADGE REDESIGN
+
+Apply everywhere across all pages.
+
+```
+Base style:
+  display: inline-flex
+  align-items: center
+  gap: 5px
+  padding: 4px 10px
+  border-radius: 20px
+  font-size: 12px
+  font-weight: 600
+  letter-spacing: 0.1px
+
+  Optional: small dot before text (5px circle, same colour as text)
+
+Draft:    bg #F3F4F6, color #6B7280,  dot #9CA3AF
+Pending:  bg #FEF4E8, color #A8560A,  dot #A8560A
+Partial:  bg #EBF2FB, color #1B4F82,  dot #1B4F82
+Paid:     bg #EAF4EF, color #1A6B4A,  dot #1A6B4A
+Overdue:  bg #FDF0EF, color #C13535,  dot #C13535
+
+Review badges (admin):
+  pending_review: bg #FEF4E8, color #A8560A
+  approved:       bg #EAF4EF, color #1A6B4A
+  flagged:        bg #FDF0EF, color #C13535
+
+GST type badges:
+  IGST:       bg #EBF2FB, color #1B4F82
+  CGST+SGST:  bg #F3F4F6, color #6B7280
+```
+
+---
+
+## STEP 7 — SALES PAGE REDESIGN
+
+### Summary strip
+
+```
+Container:
+  display: grid
+  grid-template-columns: repeat(5, 1fr)
+  gap: 12px
+  margin-bottom: 20px
+  (NOT a single card with dividers — individual mini-cards instead)
+
+Each mini-card:
+  bg: #FFFFFF
+  border: 1px solid #E5E7EB
+  border-radius: 14px
+  padding: 14px 18px
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05)
+
+  Label: 11px, uppercase, letter-spacing 0.6px, #9CA3AF, font-weight 600
+  Value: 20px, font-weight 700, DM Sans, color varies:
+    Total Invoiced: #1A1D23
+    Collected:      #1A6B4A
+    Outstanding:    #1B4F82
+    Overdue:        #C13535
+    GST Output:     #A8560A
+```
+
+### Filter bar
+
+```
+Container: display flex, gap 8px, margin-bottom 16px, align-items center
+
+Search input:
+  width: 280px
+  padding: 9px 14px 9px 38px  (space for search icon)
+  border: 1px solid #E5E7EB
+  border-radius: 10px
+  font-size: 13.5px
+  bg: #FFFFFF
+  focus: border-color #1A6B4A, box-shadow 0 0 0 3px rgba(26,107,74,0.08)
+  Search icon: 15px, absolute left 12px, color #9CA3AF
+
+Status pills (All | Draft | Pending | Partial | Paid | Overdue):
+  Same pill style as duration filter
+  Active pill matches status colour:
+    All:      green active
+    Draft:    grey active
+    Pending:  amber active
+    Partial:  blue active
+    Paid:     green active
+    Overdue:  red active
+```
+
+### Invoice table
+
+```
+Card: bg white, border-radius 16px, overflow hidden
+      border 1px solid #E5E7EB
+
+thead th:
+  padding: 11px 16px
+  font-size: 11px, font-weight: 600, uppercase, letter-spacing: 0.6px
+  color: #9CA3AF
+  background: #F9FAFB
+  border-bottom: 1px solid #E5E7EB
+  white-space: nowrap
+
+tbody td:
+  padding: 13px 16px
+  font-size: 13.5px
+  color: #1A1D23
+  border-bottom: 1px solid #F3F4F6
+
+tbody tr:hover: background #F9FAFB, cursor pointer
+
+Column-specific styles:
+  Invoice #:  DM Sans, font-weight 700, color #1A1D23
+  Date:       color #6B7280, font-size 13px
+  Due Date:   color #6B7280, font-size 13px
+              if overdue: color #C13535, font-weight 500
+  Customer:   font-weight 500
+  GST Type:   badge (styled per Step 6)
+  Taxable:    DM Sans, color #1A1D23
+  GST:        DM Sans, color #6B7280
+  Total:      DM Sans, font-weight 700, color #1A1D23
+  Received:   DM Sans, color #1A6B4A, font-weight 600
+  Balance:    DM Sans, color #1B4F82 if >0, else #9CA3AF
+  Status:     badge
+  Actions:    "+ Receipt" button, PDF button
+
+Action button styles:
+  "+ Receipt": padding 5px 11px, font-size 12px, border-radius 8px,
+               bg #EBF2FB, color #1B4F82, font-weight 600
+               hover: bg #1B4F82, color white
+  "PDF":       same but bg #EAF4EF, color #1A6B4A
+               hover: bg #1A6B4A, color white
+```
+
+---
+
+## STEP 8 — PURCHASES PAGE REDESIGN
+
+Same pattern as Sales. Apply identical styling changes:
+- Summary strip → individual mini-cards
+- Filter bar → search + status pills
+- Bills table → same table styles as invoices
+- Action button "➕ Payment" → bg #FDF0EF, color #C13535
+
+---
+
+## STEP 9 — RECEIPTS PAGE REDESIGN
+
+```
+Summary strip: 4 mini-cards (Total Receipts | This Month | Count | Avg Receipt)
+Table: same card/table styling
+
+Type badge:
+  "Vs Invoice":  bg #EAF4EF, color #1A6B4A
+  "Standalone":  bg #F3F4F6, color #6B7280
+
+TDS column: DM Sans, color #C13535 if >0, else #9CA3AF ("—")
+Net Received: DM Sans, font-weight 700, color #1A6B4A
+```
+
+---
+
+## STEP 10 — PAYMENTS PAGE REDESIGN
+
+Same as Receipts. Mirror structure.
+Net Paid: DM Sans, font-weight 700, color #C13535
+
+---
+
+## STEP 11 — REPORTS PAGE REDESIGN
+
+### Tab bar
+
+```
+Container:
+  background: #FFFFFF
+  border: 1px solid #E5E7EB
+  border-radius: 12px
+  padding: 4px
+  display: flex
+  gap: 2px
+  width: fit-content
+  margin-bottom: 20px
+
+Each tab:
+  padding: 8px 18px
+  border-radius: 9px
+  font-size: 13px
+  font-weight: 500
+  cursor: pointer
+  transition: all 0.15s
+
+  Inactive: color #6B7280, bg transparent
+            hover: color #1A1D23, bg #F3F4F6
+  Active:   color #1A6B4A, bg #EAF4EF, font-weight 600
+```
+
+### GST report stat cards
+
+```
+3 cards in a row:
+  Same KPI card style as Step 5 but without trend row
+  Output Tax:  icon TrendingUp, bg #EAF4EF, color #1A6B4A
+  ITC:         icon CreditCard,  bg #EBF2FB, color #1B4F82
+  Net Payable: icon AlertCircle, bg #FEF4E8, color #A8560A
+```
+
+### Net GST Payable callout box
+
+```
+background: linear gradient NOT allowed — use flat #1A6B4A
+color: white
+border-radius: 16px
+padding: 20px 24px
+display: flex
+justify-content: space-between
+align-items: center
+margin-top: 16px
+
+Left:
+  Title: 12px, uppercase, letter-spacing 1px, opacity 0.75
+  Sub:   11px, opacity 0.6, margin-top 3px
+
+Right:
+  Amount: 28px, DM Sans, font-weight 700, letter-spacing -0.5px
+```
+
+### Aging bar chart
+
+```
+Each bar row:
+  display: grid
+  grid-template-columns: 100px 1fr 90px
+  gap: 12px
+  align-items: center
+  padding: 8px 0
+  border-bottom: 1px solid #F3F4F6
+
+Label: 12px, font-weight 500, #6B7280
+Bar:
+  track: bg #F3F4F6, height: 8px, border-radius: 20px
+  fill: border-radius 20px
+    0-30 days:  #1A6B4A
+    31-60 days: #A8560A
+    61-90 days: #D97706
+    90+ days:   #C13535
+Amount: 13px, DM Sans, font-weight 600, #1A1D23, text-align right
+```
+
+---
+
+## STEP 12 — MODAL REDESIGN (all 4 modals)
+
+```
+Overlay: rgba(17, 24, 39, 0.5)  (cooler dark overlay)
+
+Modal container:
+  bg: #FFFFFF
+  border-radius: 20px  (more rounded than reference spec — premium feel)
+  box-shadow: 0 20px 60px rgba(0,0,0,0.15), 0 4px 16px rgba(0,0,0,0.08)
+  max-width: 560px (receipt/payment), 760px (invoice/bill)
+  animation: translateY(12px) + opacity 0 → translateY(0) + opacity 1, 0.2s ease-out
+
+Modal header:
+  padding: 20px 24px 16px
+  border-bottom: 1px solid #F3F4F6
+  display: flex, align-items: center, justify-content: space-between
+
+  Title: DM Sans, 16px, font-weight 700, #1A1D23
+  Invoice number badge: 12px, monospace, bg #EAF4EF, color #1A6B4A,
+                        padding 3px 10px, border-radius 20px
+  Close button: 28px circle, bg #F3F4F6, color #6B7280, border-radius 8px
+                hover: bg #E5E7EB, color #1A1D23
+
+Modal body:
+  padding: 20px 24px
+  overflow-y: auto
+
+Section labels:
+  font-size: 11px, font-weight: 600, color: #9CA3AF
+  text-transform: uppercase, letter-spacing: 0.8px
+  margin-bottom: 10px
+  padding-bottom: 8px
+  border-bottom: 1px solid #F3F4F6
+
+Form labels:
+  font-size: 12px, font-weight: 600, color: #6B7280
+  margin-bottom: 5px
+
+Form inputs / selects:
+  padding: 10px 12px
+  border: 1.5px solid #E5E7EB
+  border-radius: 10px
+  font-size: 13.5px
+  font-family: DM Sans
+  background: #FFFFFF
+  color: #1A1D23
+  transition: border 0.15s
+  focus: border-color #1A6B4A, box-shadow 0 0 0 3px rgba(26,107,74,0.08)
+  placeholder: #9CA3AF
+
+GST hint bar:
+  border-radius: 10px
+  padding: 10px 14px
+  font-size: 13px
+  font-weight: 500
+  Intrastate: bg #EAF4EF, border 1px solid #86EFAC, color #1A6B4A
+  Interstate:  bg #EBF2FB, border 1px solid #93C5FD, color #1B4F82
+  Exempt:      bg #F3F4F6, border 1px solid #E5E7EB, color #6B7280
+
+Modal footer:
+  padding: 16px 24px
+  border-top: 1px solid #F3F4F6
+  background: #FAFAFA
+  border-radius: 0 0 20px 20px
+  display: flex, justify-content: space-between, align-items: center
+
+  Left: hint text, 12px, #9CA3AF
+
+  Right buttons:
+    Cancel:      bg white, border 1.5px solid #E5E7EB, color #6B7280,
+                 border-radius 10px, padding 9px 18px
+    Save Draft:  bg #F3F4F6, color #1A1D23, border none, border-radius 10px
+    Issue/Save:  bg #1A6B4A, color white, border-radius 10px,
+                 box-shadow 0 2px 8px rgba(26,107,74,0.25)
+                 hover: bg #155c3e
+```
+
+---
+
+## STEP 13 — EMPTY STATE REDESIGN
+
+```
+Container: padding 60px 24px, text-align center
+
+Icon container:
+  width: 56px, height: 56px, border-radius: 16px
+  background: #F3F4F6
+  display: flex, align-items: center, justify-content: center
+  margin: 0 auto 16px
+
+  Icon: 24px, color #9CA3AF
+
+Title: 15px, font-weight 600, color #1A1D23, margin-bottom 6px
+Sub:   13px, color #9CA3AF, max-width 260px, margin: 0 auto
+```
+
+---
+
+## STEP 14 — TOAST NOTIFICATIONS REDESIGN
+
+```
+Position: fixed bottom-right, margin 24px
+
+Each toast:
+  bg: #1A1D23
+  color: white
+  border-radius: 12px
+  padding: 12px 18px
+  display: flex, align-items: center, gap: 10px
+  box-shadow: 0 4px 16px rgba(0,0,0,0.2)
+  font-size: 13.5px, font-weight: 500
+  min-width: 240px, max-width: 380px
+  animation: slide up 0.2s + fade in
+
+  Left icon (coloured):
+    Success: 20px circle bg #1A6B4A, white checkmark
+    Error:   20px circle bg #C13535, white ✕
+    Warning: 20px circle bg #A8560A, white !
+
+  Auto-dismiss: 3 seconds
+  Dismiss on click
+```
+
+---
+
+## STEP 15 — LOADING STATES REDESIGN
+
+```
+Spinner:
+  width: 20px, height: 20px
+  border: 2px solid #E5E7EB
+  border-top: 2px solid #1A6B4A
+  border-radius: 50%
+  animation: spin 0.7s linear infinite
+
+Table skeleton:
+  Row height: 52px
+  Each cell: bg #F3F4F6, border-radius 6px
+  animation: pulse 1.5s ease-in-out infinite
+  Alternating opacity: 1.0 and 0.6
+
+Button loading:
+  Show spinner inside button
+  Reduce opacity to 0.75
+  Cursor: not-allowed
+  Disable pointer events
+```
+
+---
+
+## STEP 16 — COMPANY SETTINGS PAGE REDESIGN
+
+```
+Page layout:
+  max-width: 720px, margin: 0 auto
+
+Section cards:
+  bg: white, border-radius: 16px, border: 1px solid #E5E7EB
+  padding: 24px, margin-bottom: 16px
+
+Section heading:
+  font-size: 14px, font-weight: 700, color: #1A1D23
+  margin-bottom: 4px
+
+Section description:
+  font-size: 13px, color: #9CA3AF, margin-bottom: 18px
+
+"Save Changes" button:
+  position: sticky, bottom: 0
+  bg: #1A6B4A, color: white
+  padding: 11px 28px, border-radius: 10px
+  font-size: 14px, font-weight: 600
+  box-shadow: 0 2px 8px rgba(26,107,74,0.25)
+```
+
+---
+
+## DO NOT CHANGE
+
+- Any file in components/pdf/
+- hooks/useInvoicePDF.ts
+- lib/buildInvoicePDF.ts
+- lib/buildInvoicePDF.ts
+- Any Supabase queries or data fetching
+- TypeScript types or interfaces
+- Routing configuration (app/ folder structure)
+- Authentication logic
+- Primary colour #1A6B4A
+- Dark sidebar colour #1a1a2e
+
+---
+
+## VERIFICATION CHECKLIST
+
+After completing all changes, verify:
+
+[ ] DM Sans loaded and applied to all text — no Plus Jakarta Sans remaining
+[ ] Background is #F7F8FA everywhere — no warm beige tones
+[ ] All cards have border-radius 16px
+[ ] KPI cards: icon circle left, large value centre, trend badge bottom
+[ ] KPI card values use DM Sans (not monospace)
+[ ] Trend badges show green (positive) and red (negative) correctly
+[ ] Sidebar nav items: active state = green left border + green text
+[ ] Topbar: 64px height, no search bar, notification bell visible
+[ ] Status badges have small dot before text
+[ ] Summary strips are individual mini-cards (not one strip card)
+[ ] Filter pills: active state matches status colour
+[ ] Table headers: grey background row, uppercase labels
+[ ] Table rows: hover state subtle grey
+[ ] Modal: 20px border-radius, darker overlay, footer has slight bg tint
+[ ] Reports tab bar: pill-style, active = green bg
+[ ] Net GST callout box: flat #1A6B4A (no gradient)
+[ ] Aging bars: rounded track + rounded fill, correct colours per bucket
+[ ] Toast: dark bg, coloured icon circle, slide-up animation
+[ ] Empty states: icon in rounded square, centred text
+[ ] No visual regressions on any page — all data still displays correctly

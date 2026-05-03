@@ -1,0 +1,411 @@
+@import "tailwindcss";
+
+/* Safelist brand utility classes so Tailwind v4 always generates them */
+@source inline("{bg,text,border,ring,fill}-brand-{50,100,200,300,400,500,600,700,800,900}");
+@source inline("hover:{bg,text,border}-brand-{50,100,200,300,400,500,600,700,800,900}");
+
+@theme {
+  --color-brand-50:  #EAF4EF;
+  --color-brand-100: #C5E3D3;
+  --color-brand-200: #9DCFB5;
+  --color-brand-300: #6DB894;
+  --color-brand-400: #3DA172;
+  --color-brand-500: #1A6B4A;
+  --color-brand-600: #155A3E;
+  --color-brand-700: #114932;
+  --color-brand-800: #0C3826;
+  --color-brand-900: #07271A;
+}
+
+@theme inline {
+  --font-sans: var(--font-dm-sans), 'DM Sans', var(--font-noto-sans), 'Noto Sans', system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), 'JetBrains Mono', monospace;
+}
+
+:root {
+  --background:  #F7F8FA;
+  --foreground:  #1A1D23;
+  --surface:     #FFFFFF;
+  --surface-alt: #F9FAFB;
+  --border:      #E5E7EB;
+  --text-muted:  #9CA3AF;
+  --text-sec:    #6B7280;
+  --sidebar-bg:  #1a1a2e;          /* sidebar stays dark in both themes */
+  --sidebar-fg:  rgba(255,255,255,0.55);
+
+  --green:  #1A6B4A;
+  --red:    #C13535;
+  --amber:  #A8560A;
+  --blue:   #1B4F82;
+  --purple: #6D28D9;
+}
+
+[data-theme="dark"] {
+  --background:  #0F1419;
+  --foreground:  #E5E7EB;
+  --surface:     #1A1F26;
+  --surface-alt: #242B33;
+  --border:      #2D3540;
+  --text-muted:  #6B7280;
+  --text-sec:    #9CA3AF;
+}
+
+/* ── Base ───────────────────────────────────────────────────────── */
+html {
+  font-family: var(--font-dm-sans), 'DM Sans', var(--font-noto-sans), 'Noto Sans', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-dm-sans), 'DM Sans', var(--font-noto-sans), 'Noto Sans', system-ui, sans-serif;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+/* Ensure form elements inherit font (browsers default to system-ui) */
+button, input, select, textarea {
+  font-family: inherit;
+}
+
+/* ── Mono numbers — tabular alignment ───────────────────────────── */
+/* Applied via inline style fontFamily: 'var(--font-jetbrains)...' */
+/* Tabular nums ensures digits stack perfectly in tables */
+.tabular { font-variant-numeric: tabular-nums; }
+
+/* ── Focus ring for all inputs ──────────────────────────────────── */
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: #1A6B4A !important;
+  box-shadow: 0 0 0 3px rgba(26,107,74,0.08) !important;
+}
+
+/* ── Scrollbar ──────────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #E5E7EB; border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: #D1D5DB; }
+
+/* ── Mobile responsive ──────────────────────────────────────────── */
+@media (max-width: 768px) {
+  /* Sidebar becomes off-canvas drawer, controlled by data-mobile-open */
+  aside.app-sidebar {
+    position: fixed !important;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 100;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease-out;
+    box-shadow: 4px 0 24px rgba(0,0,0,0.18);
+  }
+  aside.app-sidebar[data-mobile-open="true"] {
+    transform: translateX(0);
+  }
+
+  /* Backdrop while drawer is open */
+  .mobile-sidebar-backdrop {
+    display: block !important;
+  }
+
+  /* Modals fill the screen on mobile for usability */
+  .modal-shell {
+    max-width: 100% !important;
+    max-height: 100vh !important;
+    border-radius: 0 !important;
+    height: 100vh !important;
+  }
+
+  /* Forms with two-column grids collapse to single column */
+  .grid.grid-cols-2 {
+    grid-template-columns: 1fr !important;
+  }
+
+  /* Page padding tightens */
+  .px-6 { padding-left: 14px !important; padding-right: 14px !important; }
+}
+
+/* Mobile menu trigger — hidden on desktop */
+.mobile-menu-trigger {
+  display: none;
+}
+@media (max-width: 768px) {
+  .mobile-menu-trigger {
+    display: inline-flex;
+  }
+}
+.mobile-sidebar-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  z-index: 99;
+}
+
+.pk-page-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px;
+}
+
+.pk-page-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 28px;
+  background-color: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.pk-page-header-main {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.pk-page-header-actions,
+.pk-toolbar,
+.pk-toolbar-end,
+.pk-actions-wrap,
+.pk-statement-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pk-toolbar-end {
+  justify-content: flex-end;
+}
+
+.pk-table-shell {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.pk-grid-2,
+.pk-grid-3,
+.pk-grid-4,
+.pk-grid-5,
+.pk-grid-3-2,
+.pk-grid-sidebar,
+.pk-detail-grid-2 {
+  display: grid;
+  gap: 12px;
+}
+
+.pk-grid-2,
+.pk-detail-grid-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pk-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.pk-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.pk-grid-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.pk-grid-3-2 {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+}
+
+.pk-grid-sidebar {
+  grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+  gap: 16px;
+}
+
+.pk-bar-row {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) 100px;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.pk-banner-split,
+.pk-statement-header,
+.pk-statement-toolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pk-statement-header {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.pk-statement-toolbar {
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.pk-statement-page {
+  padding: 24px 28px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.pk-search-input {
+  width: 220px;
+  max-width: 100%;
+}
+
+.pk-modal-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* ── Print styles ───────────────────────────────────────────────── */
+@media print {
+  @page { margin: 12mm; size: A4 portrait; }
+
+  /* Hide chrome */
+  aside,                 /* Sidebar */
+  .no-print {
+    display: none !important;
+  }
+
+  /* Reset the app shell so content flows normally on the printed page */
+  html, body {
+    background: #FFFFFF !important;
+    height: auto !important;
+    overflow: visible !important;
+    font-size: 11px;
+  }
+  body > div,
+  main {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: none !important;
+  }
+
+  /* Don't waste ink on subtle UI decoration */
+  .print-clean {
+    background: transparent !important;
+    box-shadow: none !important;
+    border-color: #D1D5DB !important;
+  }
+
+  /* Avoid awkward page breaks inside table rows / cards */
+  tr, .print-keep { break-inside: avoid; page-break-inside: avoid; }
+
+  /* Modern Chrome forces background colors off by default; allow exceptions */
+  .print-bg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  /* Statement page wrappers were sized for screen (1100px); collapse to print width */
+  .statement-page {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .statement-page table {
+    table-layout: fixed;
+    width: 100%;
+    font-size: 10.5px;
+  }
+  .statement-page th,
+  .statement-page td {
+    padding: 6px 6px !important;
+    word-break: break-word;
+  }
+  .statement-page h1 { font-size: 16px !important; }
+  .statement-page h2 { font-size: 13px !important; }
+}
+
+@media (max-width: 1024px) {
+  .pk-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pk-grid-5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .pk-grid-3-2,
+  .pk-grid-sidebar {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .pk-page-shell {
+    padding: 16px 14px;
+    gap: 14px;
+  }
+
+  .pk-page-header {
+    min-height: auto;
+    padding: 12px 14px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .pk-page-header-main,
+  .pk-page-header-actions,
+  .pk-toolbar,
+  .pk-toolbar-end,
+  .pk-actions-wrap,
+  .pk-statement-toolbar,
+  .pk-statement-actions,
+  .pk-banner-split {
+    width: 100%;
+  }
+
+  .pk-toolbar-end,
+  .pk-statement-actions {
+    justify-content: flex-start;
+  }
+
+  .pk-grid-2,
+  .pk-grid-3,
+  .pk-grid-4,
+  .pk-grid-5,
+  .pk-detail-grid-2,
+  .pk-modal-grid-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .pk-bar-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .pk-statement-page {
+    padding: 16px 14px;
+  }
+
+  .pk-statement-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .pk-statement-header > * {
+    flex: 1 1 100% !important;
+    text-align: left !important;
+  }
+
+  .pk-search-input {
+    width: 100%;
+  }
+}

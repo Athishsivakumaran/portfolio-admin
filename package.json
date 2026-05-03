@@ -1,0 +1,29 @@
+{
+  "name": "profitkeeper-monorepo",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run build --workspace @profitkeeper/shared && concurrently -k -n shared,frontend,backend -c yellow,blue,green \"npm run dev --workspace @profitkeeper/shared\" \"npm run dev --workspace @profitkeeper/frontend\" \"npm run dev --workspace @profitkeeper/backend\"",
+    "build": "npm run build --workspace @profitkeeper/shared && npm run build --workspace @profitkeeper/frontend && npm run build --workspace @profitkeeper/backend",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run build --workspace @profitkeeper/shared && npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "clean": "rm -rf apps/frontend/.next apps/backend/dist apps/backend/dist-docker packages/shared/dist .next && find . -name '*.tsbuildinfo' -delete",
+    "postinstall": "node scripts/sync-next-postcss.mjs",
+    "docker:build": "docker compose build",
+    "docker:up": "docker compose up --build"
+  },
+  "overrides": {
+    "postcss": "8.5.13",
+    "next": {
+      "postcss": "8.5.13"
+    }
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "postcss": "8.5.13"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "../..",
+    "outDir": "dist-docker",
+    "declaration": false,
+    "composite": false,
+    "paths": {
+      "@profitkeeper/shared": [
+        "../../packages/shared/src/index.ts"
+      ],
+      "@profitkeeper/shared/*": [
+        "../../packages/shared/src/*"
+      ]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.d.ts",
+    "../../packages/shared/src/**/*.ts"
+  ]
+}

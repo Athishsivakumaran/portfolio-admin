@@ -1,0 +1,28 @@
+{
+  "name": "@profitkeeper/shared",
+  "version": "0.1.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "dev": "node ../../node_modules/typescript/bin/tsc --build tsconfig.json --watch --preserveWatchOutput",
+    "build": "node ../../node_modules/typescript/bin/tsc --build tsconfig.json --force",
+    "typecheck": "node ../../node_modules/typescript/bin/tsc --project tsconfig.json --noEmit",
+    "test": "node ../../node_modules/tsx/dist/cli.mjs --test test/**/*.test.ts"
+  },
+  "dependencies": {
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "typescript": "^5"
+  }
+}
