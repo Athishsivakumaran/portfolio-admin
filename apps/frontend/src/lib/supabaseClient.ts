@@ -1,19 +1,16 @@
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createBrowserClient } from "@supabase/ssr";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { hasSupabaseConfig, requireSupabaseConfig } from "@/lib/supabase/env";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-export const hasSupabaseConfig = Boolean(supabaseUrl && supabaseAnonKey);
+export { hasSupabaseConfig };
 
 let client: SupabaseClient | null = null;
 
 function getSupabaseClient(): SupabaseClient {
-  if (!hasSupabaseConfig) {
-    throw new Error("Missing Supabase environment configuration for the frontend app.");
-  }
+  const { supabaseUrl, supabaseAnonKey } = requireSupabaseConfig();
 
   if (!client) {
-    client = createClient(supabaseUrl as string, supabaseAnonKey as string);
+    client = createBrowserClient(supabaseUrl, supabaseAnonKey);
   }
 
   return client;

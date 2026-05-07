@@ -1,7 +1,5 @@
 'use client';
 
-import { getReadySession } from '@/lib/authSession';
-
 interface ApiErrorPayload {
   code: string;
   message: string;
@@ -25,19 +23,8 @@ type ApiResponse<T> =
   | { ok: true; data: T; meta?: { requestId?: string } }
   | { ok: false; error: ApiErrorPayload };
 
-const apiBaseUrl = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000').replace(/\/$/, '');
-
-async function getAccessToken(): Promise<string> {
-  const session = await getReadySession();
-  const token = session?.access_token;
-  if (!token) {
-    throw new Error('You must be signed in to continue.');
-  }
-  return token;
-}
-
 function buildUrl(path: string, query?: Record<string, string | number | undefined | null>) {
-  const url = new URL(`${apiBaseUrl}${path}`);
+  const url = new URL(path, window.location.origin);
   if (query) {
     for (const [key, value] of Object.entries(query)) {
       if (value === undefined || value === null || value === '') continue;
@@ -55,14 +42,13 @@ async function request<T>(
     query?: Record<string, string | number | undefined | null>;
   },
 ): Promise<T> {
-  const token = await getAccessToken();
   const response = await fetch(buildUrl(path, options?.query), {
     method,
     headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
+      ...(options?.body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
     body: options?.body === undefined ? undefined : JSON.stringify(options.body),
+    cache: 'no-store',
   });
 
   const payload = (await response.json().catch(() => null)) as ApiResponse<T> | null;

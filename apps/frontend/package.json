@@ -13,6 +13,7 @@
     "@hookform/resolvers": "^5.2.2",
     "@profitkeeper/shared": "*",
     "@react-pdf/renderer": "^4.4.0",
+    "@supabase/ssr": "^0.10.2",
     "@supabase/supabase-js": "^2.93.2",
     "lucide-react": "^1.7.0",
     "next": "^16.2.4",

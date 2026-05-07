@@ -21,6 +21,8 @@ services:
       dockerfile: apps/frontend/Dockerfile
     env_file:
       - ${FRONTEND_ENV_FILE:-./apps/frontend/.env}
+    environment:
+      API_SERVER_URL: ${API_SERVER_URL:-http://backend:4000}
     ports:
       - "3000:3000"
     depends_on:

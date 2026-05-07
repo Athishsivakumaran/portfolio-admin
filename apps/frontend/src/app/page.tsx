@@ -12,11 +12,9 @@ type AuthProviders = {
   google: boolean;
 };
 
-const authApiBaseUrl = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
-
 async function loadAuthProviders(): Promise<AuthProviders | null> {
   try {
-    const response = await fetch(`${authApiBaseUrl}/api/v1/auth/providers`, {
+    const response = await fetch(`/api/v1/auth/providers`, {
       cache: "no-store",
     });
     const payload = (await response.json().catch(() => null)) as
@@ -173,7 +171,7 @@ function LoginPage() {
     setError("");
 
     try {
-      const response = await fetch(`${authApiBaseUrl}/api/v1/access-requests`, {
+      const response = await fetch(`/api/v1/access-requests`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
