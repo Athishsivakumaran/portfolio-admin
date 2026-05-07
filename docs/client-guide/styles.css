@@ -317,8 +317,10 @@ img {
 }
 
 .hero-shot img {
-  aspect-ratio: 16 / 8.2;
+  aspect-ratio: auto;
   border-bottom: 1px solid rgba(18, 38, 63, 0.08);
+  object-fit: contain;
+  background: #f7f8fa;
 }
 
 .operations-grid {
