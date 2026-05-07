@@ -184,7 +184,7 @@ function LoginPage() {
       });
 
       const payload = (await response.json().catch(() => null)) as
-        | { ok: true }
+        | { ok: true; data?: { duplicateOpenRequest?: boolean } }
         | { ok: false; error?: { message?: string } }
         | null;
 
@@ -192,7 +192,11 @@ function LoginPage() {
         throw new Error(payload && !payload.ok ? payload.error?.message ?? "Request failed" : "Request failed");
       }
 
-      setRequestSuccess("Your access request has been sent. An admin can now review it and contact you if needed.");
+      setRequestSuccess(
+        payload.data?.duplicateOpenRequest
+          ? "You already requested access. We kept that request open and updated your contact details for the admin."
+          : "Your access request has been sent. An admin can now review it and contact you if needed.",
+      );
       setShowAccessRequest(true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "We could not send your access request right now.");

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { requireAuth, requireCompanyAccess, requireCompanyWriter } from "../../lib/authz";
+import { buildRequestAuditMetadata, recordAuditEvent } from "../../lib/audit";
 import { AppError } from "../../lib/errors";
 import { ok } from "../../lib/http";
 import { ensureNumberingSettings } from "../../lib/numbering";
@@ -178,7 +179,7 @@ export async function registerSettingsRoutes(app: FastifyInstance) {
 
   app.put("/api/v1/settings/numbering", { onRequest: [app.authenticate] }, async (request, reply) => {
     const body = numberingSaveBodySchema.parse(request.body);
-    requireCompanyWriter(request, body.companyId);
+    const auth = requireCompanyWriter(request, body.companyId);
     await ensureNumberingSettings(app, body.companyId);
 
     for (const row of body.rows) {
@@ -195,6 +196,26 @@ export async function registerSettingsRoutes(app: FastifyInstance) {
 
       if (error) throw new AppError(500, "NUMBERING_UPDATE_FAILED", error.message);
     }
+
+    await recordAuditEvent(app, {
+      actorUserId: auth.userId,
+      companyId: body.companyId,
+      action: "numbering.updated",
+      entityType: "numbering_settings",
+      entityId: body.companyId,
+      requestId: request.id,
+      metadata: buildRequestAuditMetadata(request, {
+        rows: body.rows.map((row) => ({
+          id: row.id,
+          docType: row.doc_type,
+          prefix: row.prefix.trim(),
+          separator: row.separator,
+          includeFy: row.include_fy,
+          fyFormat: row.fy_format,
+          padding: row.padding,
+        })),
+      }),
+    });
 
     return ok(request, reply, { saved: true });
   });
@@ -231,6 +252,21 @@ export async function registerSettingsRoutes(app: FastifyInstance) {
     }
 
     const { data } = app.supabaseAdmin.storage.from("company-logos").getPublicUrl(path);
+
+    await recordAuditEvent(app, {
+      actorUserId: auth.userId,
+      companyId: auth.companyId,
+      action: "company.logo_uploaded",
+      entityType: "company_logo",
+      entityId: path,
+      requestId: request.id,
+      metadata: buildRequestAuditMetadata(request, {
+        fileName: body.fileName,
+        contentType: body.contentType,
+        bytes: bytes.length,
+      }),
+    });
+
     return ok(request, reply, {
       path,
       logoUrl: data.publicUrl,

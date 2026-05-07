@@ -114,38 +114,6 @@ async function insertCreditNoteLineItems(client: PoolClient, creditNoteId: strin
   }
 }
 
-export async function ensureCompanyProfile(app: FastifyInstance, userId: string, email: string, fullName?: string | null) {
-  return withTransaction(app, async (client) => {
-    const existing = await client.query(
-      "select company_id from user_profiles where id = $1 for update",
-      [userId],
-    );
-
-    if (existing.rowCount) {
-      return existing.rows[0].company_id as string;
-    }
-
-    const companyResult = await client.query<{ id: string }>(
-      "insert into companies (name, state) values ($1, $2) returning id",
-      ["My Company", "Tamil Nadu"],
-    );
-    const companyId = companyResult.rows[0]?.id;
-    if (!companyId) {
-      throw new AppError(500, "COMPANY_BOOTSTRAP_FAILED", "Could not create the default company.");
-    }
-
-    await client.query(
-      `
-        insert into user_profiles (id, company_id, full_name, email, role)
-        values ($1, $2, $3, $4, 'owner')
-      `,
-      [userId, companyId, fullName ?? email, email],
-    );
-
-    return companyId;
-  });
-}
-
 export async function createBill(app: FastifyInstance, companyId: string, form: NewBillForm) {
   return withTransaction(app, async (client) => {
     const gst = calculateBillGST(form.taxable_amount, form.gst_rate, form.gst_type);

@@ -1,12 +1,15 @@
 import cors from "@fastify/cors";
+import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import { createClient } from "@supabase/supabase-js";
 import Fastify from "fastify";
 import { Pool } from "pg";
+import { ZodError } from "zod";
 import { AppError, isAppError } from "./lib/errors";
 import { registerAuthRoutes } from "./modules/auth/routes";
 import { registerAdminRoutes } from "./modules/admin/routes";
 import { registerAccessRequestRoutes } from "./modules/access-requests/routes";
+import { registerAuditRoutes } from "./modules/audit/routes";
 import { registerBillRoutes } from "./modules/bills/routes";
 import { registerCompanyRoutes } from "./modules/companies/routes";
 import { registerCreditNoteRoutes } from "./modules/credit-notes/routes";
@@ -26,6 +29,7 @@ export async function buildApp() {
     logger: {
       level: config.LOG_LEVEL,
     },
+    trustProxy: config.trustProxy,
   });
 
   const db = new Pool({
@@ -51,6 +55,27 @@ export async function buildApp() {
   app.decorate("db", db);
   app.decorate("supabaseAuth", supabaseAuth);
   app.decorate("supabaseAdmin", supabaseAdmin);
+
+  await app.register(helmet, {
+    global: true,
+    // The browser-facing CSP is enforced by Next.js. The API mostly returns
+    // JSON/blob responses, so we keep Helmet's transport and clickjacking
+    // protections here without adding a second conflicting document CSP.
+    contentSecurityPolicy: false,
+    crossOriginEmbedderPolicy: false,
+    crossOriginResourcePolicy: false,
+    hsts:
+      config.NODE_ENV === "production"
+        ? {
+            maxAge: 31536000,
+            includeSubDomains: true,
+            preload: true,
+          }
+        : false,
+    referrerPolicy: {
+      policy: "no-referrer",
+    },
+  });
 
   await app.register(cors, {
     origin: config.CORS_ORIGIN === "*" ? true : config.CORS_ORIGIN.split(",").map((origin) => origin.trim()),
@@ -79,6 +104,18 @@ export async function buildApp() {
       });
     }
 
+    if (error instanceof ZodError) {
+      return reply.status(400).send({
+        ok: false,
+        error: {
+          code: "INVALID_REQUEST",
+          message: "The request payload was invalid.",
+          details: error.flatten(),
+          requestId: request.id,
+        },
+      });
+    }
+
     return reply.status(500).send({
       ok: false,
       error: {
@@ -95,6 +132,7 @@ export async function buildApp() {
 
   await registerHealthRoutes(app);
   await registerAuthRoutes(app);
+  await registerAuditRoutes(app);
   await registerAccessRequestRoutes(app);
   await registerCompanyRoutes(app);
   await registerCustomerRoutes(app);

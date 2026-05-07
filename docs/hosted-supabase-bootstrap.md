@@ -10,6 +10,10 @@ Run the hosted bootstrap SQL in Supabase SQL Editor:
 
 This creates the current app schema, the admin user-management additions, and the additive `organizations + capabilities` bridge layer.
 
+Then apply the current runtime audit migration:
+
+- `supabase/migrations/20260507163000_app_audit_events.sql`
+
 ## 2. Configure Auth
 
 In Supabase Authentication:
@@ -34,6 +38,7 @@ Recommended production redirect values:
 Set these in `apps/backend/.env` for each environment:
 
 ```env
+TRUST_PROXY=true
 AUTH_EMAIL_ENABLED=true
 AUTH_GOOGLE_ENABLED=false
 ```
@@ -94,5 +99,6 @@ Once the first admin is working:
 ## Notes
 
 - Current runtime auth still uses `user_profiles` and `companies`.
+- Current runtime audit logging uses `app_audit_events`.
 - The additive `organizations / app_users / memberships / capabilities` schema is present, but it is not yet the runtime source of truth.
 - One user still belongs to one business in the current live model.

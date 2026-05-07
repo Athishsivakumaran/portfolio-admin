@@ -11,6 +11,7 @@ import {
 import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { requireAdmin } from "../../lib/authz";
+import { buildRequestAuditMetadata, recordAuditEvent } from "../../lib/audit";
 import { listBusinessUsers, provisionBusinessUser, updateBusinessUser } from "../../lib/businessUsers";
 import { AppError } from "../../lib/errors";
 import { ok } from "../../lib/http";
@@ -99,6 +100,23 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       businessUser = provisioned.user;
       invitationSent = provisioned.invitationSent;
     }
+
+    await recordAuditEvent(app, {
+      actorUserId: auth.userId,
+      companyId: data.id,
+      action: "company.created",
+      entityType: "company",
+      entityId: data.id,
+      requestId: request.id,
+      metadata: buildRequestAuditMetadata(request, {
+        name: data.name,
+        ownerEmail: payload.email,
+        ownerName: payload.owner_name,
+        businessType: payload.business_type,
+        invitationSent,
+        businessUserId: businessUser?.id ?? null,
+      }),
+    });
 
     return ok(
       request,
@@ -267,7 +285,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
   });
 
   app.patch("/api/v1/admin/gst/status", { onRequest: [app.authenticate] }, async (request, reply) => {
-    requireAdmin(request);
+    const auth = requireAdmin(request);
     const body = gstStatusUpdateSchema.parse(request.body);
 
     const { data: existing } = await app.supabaseAdmin
@@ -287,6 +305,25 @@ export async function registerAdminRoutes(app: FastifyInstance) {
 
     const { data, error } = await query.select("*").single();
     if (error) throw new AppError(500, "GST_STATUS_UPDATE_FAILED", error.message);
+
+    await recordAuditEvent(app, {
+      actorUserId: auth.userId,
+      companyId: body.companyId,
+      action: "gst.status_updated",
+      entityType: "gst_filing",
+      entityId: String(data.id ?? `${body.companyId}:${body.period}`),
+      requestId: request.id,
+      metadata: buildRequestAuditMetadata(request, {
+        period: body.period,
+        field: body.field,
+        previousValue:
+          body.field === "gstr1_status"
+            ? existing?.gstr1_status ?? "Pending"
+            : existing?.gstr3b_status ?? "Pending",
+        nextValue: body.value,
+      }),
+    });
+
     return ok(request, reply, data);
   });
 
@@ -331,7 +368,7 @@ export async function registerAdminRoutes(app: FastifyInstance) {
   });
 
   app.patch("/api/v1/admin/entries/:type/:id", { onRequest: [app.authenticate] }, async (request, reply) => {
-    requireAdmin(request);
+    const auth = requireAdmin(request);
     const params = z.object({
       id: z.string().uuid(),
       type: z.enum(["invoice", "bill", "receipt", "payment"]),
@@ -347,6 +384,18 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       });
       const { data, error } = await app.supabaseAdmin.from("receipts").select("*").eq("id", params.id).single();
       if (error) throw new AppError(500, "RECEIPT_FETCH_FAILED", error.message);
+      await recordAuditEvent(app, {
+        actorUserId: auth.userId,
+        companyId: data.company_id,
+        action: "admin.entry_updated",
+        entityType: "receipt",
+        entityId: params.id,
+        requestId: request.id,
+        metadata: buildRequestAuditMetadata(request, {
+          amount: body.amount,
+          notes: body.notes ?? null,
+        }),
+      });
       return ok(request, reply, data);
     }
 
@@ -359,6 +408,18 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       });
       const { data, error } = await app.supabaseAdmin.from("payments").select("*").eq("id", params.id).single();
       if (error) throw new AppError(500, "PAYMENT_FETCH_FAILED", error.message);
+      await recordAuditEvent(app, {
+        actorUserId: auth.userId,
+        companyId: data.company_id,
+        action: "admin.entry_updated",
+        entityType: "payment",
+        entityId: params.id,
+        requestId: request.id,
+        metadata: buildRequestAuditMetadata(request, {
+          amount: body.amount,
+          notes: body.notes ?? null,
+        }),
+      });
       return ok(request, reply, data);
     }
 
@@ -371,6 +432,19 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       .single();
 
     if (error) throw new AppError(500, "ENTRY_UPDATE_FAILED", error.message);
+
+    await recordAuditEvent(app, {
+      actorUserId: auth.userId,
+      companyId: (data.company_id as string | null) ?? null,
+      action: "admin.entry_updated",
+      entityType: params.type,
+      entityId: params.id,
+      requestId: request.id,
+      metadata: buildRequestAuditMetadata(request, {
+        notes: body.notes ?? null,
+      }),
+    });
+
     return ok(request, reply, data);
   });
 
@@ -465,11 +539,28 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       role: body.role,
       invitedBy: auth.userId,
     });
+
+    await recordAuditEvent(app, {
+      actorUserId: auth.userId,
+      companyId: params.companyId,
+      action: "company_user.provisioned",
+      entityType: "user_profile",
+      entityId: provisioned.user.id,
+      requestId: request.id,
+      metadata: buildRequestAuditMetadata(request, {
+        email: provisioned.user.email,
+        role: provisioned.user.role,
+        status: provisioned.user.status,
+        invitationSent: provisioned.invitationSent,
+        wasExistingAuthUser: provisioned.wasExistingAuthUser,
+      }),
+    });
+
     return ok(request, reply, provisioned, 201);
   });
 
   app.patch("/api/v1/admin/companies/:companyId/users/:userId", { onRequest: [app.authenticate] }, async (request, reply) => {
-    requireAdmin(request);
+    const auth = requireAdmin(request);
     const params = z.object({
       companyId: z.string().uuid(),
       userId: z.string().uuid(),
@@ -482,6 +573,21 @@ export async function registerAdminRoutes(app: FastifyInstance) {
       fullName: body.fullName,
       role: body.role,
       status: body.status,
+    });
+
+    await recordAuditEvent(app, {
+      actorUserId: auth.userId,
+      companyId: params.companyId,
+      action: "company_user.updated",
+      entityType: "user_profile",
+      entityId: params.userId,
+      requestId: request.id,
+      metadata: buildRequestAuditMetadata(request, {
+        requestedChanges: body,
+        resultingRole: user.role,
+        resultingStatus: user.status,
+        fullName: user.full_name,
+      }),
     });
 
     return ok(request, reply, user);

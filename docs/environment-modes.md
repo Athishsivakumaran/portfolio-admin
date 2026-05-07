@@ -4,6 +4,7 @@ ProfitKeeper now supports two separate runtime modes without changing code:
 
 - `demo`: for your own testing, screenshots, seeded sample data, and walkthroughs
 - `production`: for the real customer database
+- `preview`: Vercel preview deployments should reuse the `demo` data source, never the production project
 
 ## How it works
 
@@ -29,6 +30,8 @@ Use two Supabase projects:
    - real client data
    - real invited users
    - real business activity
+
+Preview deploys should point at the demo project with provider-specific preview env vars, not at production.
 
 ## Env file templates
 

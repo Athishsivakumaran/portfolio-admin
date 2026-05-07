@@ -12,8 +12,15 @@ function makeConfig(overrides?: Partial<AppConfig>): AppConfig {
     LOG_LEVEL: "silent",
     APP_URL: "http://localhost:3000",
     CORS_ORIGIN: "http://localhost:3000",
+    TRUST_PROXY: "false",
     RATE_LIMIT_MAX: 300,
     RATE_LIMIT_WINDOW_MS: 60000,
+    AUTH_ROUTE_RATE_LIMIT_MAX: 60,
+    AUTH_ROUTE_RATE_LIMIT_WINDOW_MS: 60000,
+    ACCESS_REQUEST_RATE_LIMIT_MAX: 3,
+    ACCESS_REQUEST_RATE_LIMIT_WINDOW_MS: 3600000,
+    ADMIN_ACCESS_REQUEST_RATE_LIMIT_MAX: 30,
+    ADMIN_ACCESS_REQUEST_RATE_LIMIT_WINDOW_MS: 60000,
     SUPABASE_URL: "https://example.supabase.co",
     SUPABASE_ANON_KEY: "anon-key",
     SUPABASE_SERVICE_ROLE_KEY: "service-role-key",
@@ -24,6 +31,7 @@ function makeConfig(overrides?: Partial<AppConfig>): AppConfig {
     AUTH_GOOGLE_ENABLED: "false",
     authEmailEnabled: true,
     authGoogleEnabled: false,
+    trustProxy: false,
     ...overrides,
   };
 }

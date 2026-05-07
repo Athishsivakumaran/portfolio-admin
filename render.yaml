@@ -1,0 +1,56 @@
+services:
+  - type: web
+    name: profitkeeper-api
+    runtime: docker
+    plan: starter
+    branch: main
+    rootDir: apps/backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: false
+    healthCheckPath: /ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: 10000
+      - key: LOG_LEVEL
+        value: info
+      - key: TRUST_PROXY
+        value: true
+      - key: RATE_LIMIT_MAX
+        value: 300
+      - key: RATE_LIMIT_WINDOW_MS
+        value: 60000
+      - key: AUTH_ROUTE_RATE_LIMIT_MAX
+        value: 60
+      - key: AUTH_ROUTE_RATE_LIMIT_WINDOW_MS
+        value: 60000
+      - key: ACCESS_REQUEST_RATE_LIMIT_MAX
+        value: 3
+      - key: ACCESS_REQUEST_RATE_LIMIT_WINDOW_MS
+        value: 3600000
+      - key: ADMIN_ACCESS_REQUEST_RATE_LIMIT_MAX
+        value: 30
+      - key: ADMIN_ACCESS_REQUEST_RATE_LIMIT_WINDOW_MS
+        value: 60000
+      - key: APP_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: PGSSL
+        value: true
+      - key: AUTH_EMAIL_ENABLED
+        value: true
+      - key: AUTH_GOOGLE_ENABLED
+        value: false
