@@ -33,8 +33,7 @@ body {
     linear-gradient(180deg, #fbf7f1 0%, #f3ede4 100%);
 }
 
-img,
-video {
+img {
   display: block;
   max-width: 100%;
 }
@@ -55,8 +54,8 @@ video {
 
 .hero {
   display: grid;
-  grid-template-columns: 1.05fr 0.95fr;
-  gap: 22px 28px;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 420px);
+  gap: 24px 28px;
   padding: 34px;
   border-radius: calc(var(--radius-xl) + 6px);
 }
@@ -90,8 +89,8 @@ video {
 }
 
 .hero h1 {
-  font-size: clamp(2.7rem, 5.6vw, 5rem);
-  max-width: 12ch;
+  font-size: clamp(2.8rem, 5.6vw, 4.9rem);
+  max-width: 11ch;
 }
 
 .section h2 {
@@ -104,10 +103,8 @@ video {
 .story-card p,
 .role-card p,
 .role-card li,
-.bullet-card p,
 .showcase-card p,
-.metric-card span,
-.media-caption span {
+.metric-card span {
   color: var(--muted);
   line-height: 1.7;
 }
@@ -120,14 +117,12 @@ video {
 
 .hero-pills,
 .hero-actions,
-.hero-metrics,
+.hero-summary,
 .grid,
 .story-grid,
 .role-grid,
-.split,
 .operations-grid,
-.followup-grid,
-.bullet-panel {
+.followup-grid {
   display: grid;
   gap: 16px;
 }
@@ -181,7 +176,7 @@ video {
   background: rgba(255, 255, 255, 0.72);
 }
 
-.hero-metrics {
+.hero-summary {
   grid-template-columns: 1fr;
 }
 
@@ -189,8 +184,6 @@ video {
 .feature-card,
 .story-card,
 .role-card,
-.media-card,
-.bullet-card,
 .showcase-card {
   background: var(--panel-strong);
   border: 1px solid rgba(18, 38, 63, 0.08);
@@ -206,9 +199,7 @@ video {
 .feature-card h3,
 .story-card h3,
 .role-card h3,
-.bullet-card h3,
-.showcase-card h3,
-.media-caption strong {
+.showcase-card h3 {
   display: block;
   margin: 0;
   font-size: 1.05rem;
@@ -217,43 +208,6 @@ video {
 .metric-card span {
   display: block;
   margin-top: 8px;
-}
-
-.media-card,
-.story-card,
-.showcase-card {
-  overflow: hidden;
-  border-radius: var(--radius-lg);
-}
-
-.video-shell {
-  background:
-    radial-gradient(circle at top, rgba(255, 255, 255, 0.08), transparent 44%),
-    linear-gradient(180deg, #10233d 0%, #163055 100%);
-  padding: 18px;
-}
-
-.demo-video {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: contain;
-  background: #10233d;
-  border-radius: 18px;
-}
-
-.media-caption,
-.feature-card,
-.story-copy,
-.role-card,
-.bullet-card,
-.showcase-card > div {
-  padding: 20px;
-}
-
-.media-caption {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
 .section {
@@ -278,12 +232,20 @@ video {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.feature-card {
+.feature-card,
+.role-card {
   border-radius: var(--radius-lg);
+  padding: 20px;
 }
 
 .story-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.story-card,
+.showcase-card {
+  overflow: hidden;
+  border-radius: var(--radius-lg);
 }
 
 .story-card {
@@ -291,14 +253,23 @@ video {
   grid-template-rows: auto 1fr;
 }
 
+.story-media,
+.showcase-card img {
+  background: #f6f7f9;
+}
+
 .story-media {
   border-bottom: 1px solid rgba(18, 38, 63, 0.08);
-  background: #f6f7f9;
 }
 
 .story-media img,
 .showcase-card img {
   width: 100%;
+}
+
+.story-media img,
+.showcase-card img,
+.hero-shot img {
   object-fit: cover;
 }
 
@@ -316,6 +287,11 @@ video {
   font-weight: 600;
 }
 
+.story-copy,
+.showcase-card > div {
+  padding: 20px;
+}
+
 .story-copy p,
 .role-card ul {
   margin-bottom: 0;
@@ -323,10 +299,6 @@ video {
 
 .role-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.role-card {
-  border-radius: var(--radius-lg);
 }
 
 .role-card ul {
@@ -344,18 +316,13 @@ video {
   color: rgba(255, 255, 255, 0.82);
 }
 
-.split-operations {
-  grid-template-columns: 1.05fr 0.95fr;
-  align-items: start;
-}
-
-.bullet-card {
-  border-radius: var(--radius-lg);
+.hero-shot img {
+  aspect-ratio: 16 / 8.2;
+  border-bottom: 1px solid rgba(18, 38, 63, 0.08);
 }
 
 .operations-grid {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin-top: 18px;
 }
 
 .showcase-card img {
@@ -387,7 +354,6 @@ video {
   .grid-four,
   .story-grid,
   .role-grid,
-  .split-operations,
   .operations-grid,
   .followup-grid {
     grid-template-columns: 1fr 1fr;
@@ -401,12 +367,8 @@ video {
     max-width: 12ch;
   }
 
-  .hero-metrics {
+  .hero-summary {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .hero-media {
-    grid-column: auto;
   }
 
   .operations-grid {
@@ -428,11 +390,10 @@ video {
 
   .hero-pills,
   .hero-actions,
-  .hero-metrics,
+  .hero-summary,
   .grid-four,
   .story-grid,
   .role-grid,
-  .split-operations,
   .operations-grid,
   .followup-grid {
     grid-template-columns: 1fr;

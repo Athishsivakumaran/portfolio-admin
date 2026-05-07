@@ -8,7 +8,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..");
 const outputDir = path.join(repoRoot, "docs", "client-guide", "assets");
 const screenshotDir = path.join(outputDir, "screenshots");
-const videoDir = path.join(outputDir, "videos");
 
 function parseEnv(raw) {
   return Object.fromEntries(
@@ -77,10 +76,6 @@ async function createContext(playwright, config, session) {
   const context = await browser.newContext({
     viewport: { width: 1600, height: 900 },
     deviceScaleFactor: 1,
-    recordVideo: {
-      dir: videoDir,
-      size: { width: 1600, height: 900 },
-    },
   });
 
   return { browser, context };
@@ -102,7 +97,6 @@ async function bootstrapCapturedSession(page, config, session) {
 async function captureAdminScreens(playwright, config, session, companyId) {
   const { browser, context } = await createContext(playwright, config, session);
   const page = await context.newPage();
-  const pageVideo = page.video();
   await bootstrapCapturedSession(page, config, session);
   await page.goto(`${config.baseUrl}/admin`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector("text=Aster Consulting LLP");
@@ -178,18 +172,12 @@ async function captureAdminScreens(playwright, config, session, companyId) {
 
   await page.close();
   await context.close();
-  if (pageVideo) {
-    await fs.rm(path.join(videoDir, "admin-walkthrough.webm"), { force: true });
-    await pageVideo.saveAs(path.join(videoDir, "admin-walkthrough.webm"));
-  }
-
   await browser.close();
 }
 
 async function captureOwnerScreens(playwright, config, session) {
   const { browser, context } = await createContext(playwright, config, session);
   const page = await context.newPage();
-  const pageVideo = page.video();
   await bootstrapCapturedSession(page, config, session);
   await page.goto(`${config.baseUrl}/dashboard`, { waitUntil: "domcontentloaded" });
   await page.waitForSelector("text=Dashboard");
@@ -223,11 +211,6 @@ async function captureOwnerScreens(playwright, config, session) {
 
   await page.close();
   await context.close();
-  if (pageVideo) {
-    await fs.rm(path.join(videoDir, "operations-walkthrough.webm"), { force: true });
-    await pageVideo.saveAs(path.join(videoDir, "operations-walkthrough.webm"));
-  }
-
   await browser.close();
 }
 
@@ -248,9 +231,7 @@ const adminSession = await getSession(backendEnv, "portfolio.admin@profitkeeper.
 const ownerSession = await getSession(backendEnv, "neha.sharma@asterconsulting.example", "DemoPass_20260503!");
 
 await ensureDir(screenshotDir);
-await ensureDir(videoDir);
 await emptyDir(screenshotDir);
-await emptyDir(videoDir);
 
 const seedDataPath = path.join(repoRoot, ".client-demo-seed.json");
 let seedData = null;
@@ -269,18 +250,11 @@ const playwright = await import("playwright-core");
 await captureAdminScreens(playwright, config, adminSession, companyId);
 await captureOwnerScreens(playwright, config, ownerSession);
 
-for (const file of await fs.readdir(videoDir)) {
-  if (file.startsWith("page@") && file.endsWith(".webm")) {
-    await fs.rm(path.join(videoDir, file), { force: true });
-  }
-}
-
 console.log(
   JSON.stringify(
     {
       ok: true,
       screenshots: await fs.readdir(screenshotDir),
-      videos: await fs.readdir(videoDir),
       backendEnvFile,
       frontendEnvFile,
       frontendBaseUrl: config.baseUrl,
