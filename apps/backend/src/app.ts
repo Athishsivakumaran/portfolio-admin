@@ -3,6 +3,7 @@ import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import { createClient } from "@supabase/supabase-js";
 import Fastify from "fastify";
+import { setDefaultResultOrder } from "node:dns";
 import { Pool } from "pg";
 import { ZodError } from "zod";
 import { AppError, isAppError } from "./lib/errors";
@@ -25,6 +26,9 @@ import { registerAuth } from "./plugins/auth";
 
 export async function buildApp() {
   const config = loadConfig();
+  // Render's outbound network is IPv4-only on this pilot service, while the
+  // hosted database can resolve IPv6 first. Prefer IPv4 before opening pools.
+  setDefaultResultOrder("ipv4first");
   const app = Fastify({
     logger: {
       level: config.LOG_LEVEL,
