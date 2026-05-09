@@ -23,6 +23,19 @@ type ApiResponse<T> =
   | { ok: true; data: T; meta?: { requestId?: string } }
   | { ok: false; error: ApiErrorPayload };
 
+async function getAuthorizationHeader() {
+  try {
+    const { supabase } = await import("@/lib/supabaseClient");
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    return session?.access_token ? `Bearer ${session.access_token}` : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function buildUrl(path: string, query?: Record<string, string | number | undefined | null>) {
   const url = new URL(path, window.location.origin);
   if (query) {
@@ -42,9 +55,11 @@ async function request<T>(
     query?: Record<string, string | number | undefined | null>;
   },
 ): Promise<T> {
+  const authorization = await getAuthorizationHeader();
   const response = await fetch(buildUrl(path, options?.query), {
     method,
     headers: {
+      ...(authorization ? { Authorization: authorization } : {}),
       ...(options?.body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
     body: options?.body === undefined ? undefined : JSON.stringify(options.body),

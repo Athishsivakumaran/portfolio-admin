@@ -36,6 +36,11 @@ function copyRequestHeaders(request: NextRequest) {
 }
 
 async function getAuthorizationHeader(request: NextRequest, response: NextResponse) {
+  const explicitAuthorization = request.headers.get("authorization");
+  if (explicitAuthorization) {
+    return explicitAuthorization;
+  }
+
   try {
     const { supabaseUrl, supabaseAnonKey } = requireSupabaseConfig();
     const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
