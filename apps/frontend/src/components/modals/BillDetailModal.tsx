@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { X, Edit2 } from 'lucide-react';
+import { X, Edit2, Trash2 } from 'lucide-react';
 import { useBillStore } from '@/store/useBillStore';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { AmountCell } from '@/components/ui/AmountCell';
@@ -20,11 +20,14 @@ interface Props {
 }
 
 export function BillDetailModal({ bill, onClose }: Props) {
-  const { updateBill } = useBillStore();
+  const { updateBill, deleteBill } = useBillStore();
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [form, setForm] = useState<Partial<Bill>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [actionError, setActionError] = useState('');
 
   if (!bill) return null;
 
@@ -41,7 +44,7 @@ export function BillDetailModal({ bill, onClose }: Props) {
     setEditing(true);
   };
 
-  const cancelEdit = () => { setEditing(false); setForm({}); setErrors({}); };
+  const cancelEdit = () => { setEditing(false); setForm({}); setErrors({}); setActionError(''); };
 
   const validate = () => {
     const e: Record<string, string> = {};
@@ -54,12 +57,30 @@ export function BillDetailModal({ bill, onClose }: Props) {
     const e = validate();
     if (Object.keys(e).length) { setErrors(e); return; }
     setSaving(true);
+    setActionError('');
     try {
       await updateBill(bill.id, form, bill.company_id);
       setEditing(false);
       setForm({});
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Failed to save bill.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!bill) return;
+    setDeleting(true);
+    setActionError('');
+    try {
+      await deleteBill(bill.id, bill.company_id);
+      onClose();
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Failed to delete bill.');
+      setConfirmingDelete(false);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -128,6 +149,21 @@ export function BillDetailModal({ bill, onClose }: Props) {
                 <Edit2 size={12} /> Edit
               </button>
             )}
+            {!editing && (
+              <button
+                onClick={() => {
+                  setActionError('');
+                  setConfirmingDelete(true);
+                }}
+                disabled={deleting || bill.paid_amount > 0}
+                title={bill.paid_amount > 0 ? 'Remove linked payments before deleting this bill.' : undefined}
+                style={{ fontFamily: SANS, display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: '#C13535', backgroundColor: '#FDF0EF', border: 'none', padding: '6px 12px', borderRadius: 10, cursor: bill.paid_amount > 0 || deleting ? 'not-allowed' : 'pointer', opacity: bill.paid_amount > 0 || deleting ? 0.55 : 1 }}
+                onMouseEnter={e => { if (!deleting && bill.paid_amount === 0) e.currentTarget.style.opacity = '0.8'; }}
+                onMouseLeave={e => { e.currentTarget.style.opacity = bill.paid_amount > 0 || deleting ? '0.55' : '1'; }}
+              >
+                <Trash2 size={12} /> {deleting ? 'Deleting…' : 'Delete'}
+              </button>
+            )}
             <button onClick={onClose} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 6, borderRadius: 10, color: '#9CA3AF', display: 'flex' }}
               onMouseEnter={e => { (e.currentTarget as HTMLElement).style.backgroundColor = '#F7F8FA'; }}
               onMouseLeave={e => { (e.currentTarget as HTMLElement).style.backgroundColor = 'transparent'; }}
@@ -136,6 +172,13 @@ export function BillDetailModal({ bill, onClose }: Props) {
             </button>
           </div>
         </div>
+
+        {actionError && (
+          <div style={{ backgroundColor: '#FDF0EF', borderBottom: '1px solid #F5C6C6', padding: '10px 20px', fontFamily: SANS, fontSize: 12.5, color: '#C13535', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+            <span>{actionError}</span>
+            <button onClick={() => setActionError('')} style={{ background: 'none', border: 'none', color: '#C13535', cursor: 'pointer', padding: 0, fontSize: 16, lineHeight: 1 }}>×</button>
+          </div>
+        )}
 
         {/* Body */}
         <div style={{ overflowY: 'auto', flex: 1, padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -205,6 +248,18 @@ export function BillDetailModal({ bill, onClose }: Props) {
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, padding: '12px 20px', borderTop: '1px solid #E5E7EB', flexShrink: 0 }}>
             <Button variant="secondary" onClick={cancelEdit}>Cancel</Button>
             <Button loading={saving} onClick={handleSave}>Save Changes</Button>
+          </div>
+        )}
+
+        {confirmingDelete && !editing && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '12px 20px', borderTop: '1px solid #F5C6C6', backgroundColor: '#FFFBFB', flexShrink: 0 }}>
+            <span style={{ fontFamily: SANS, fontSize: 12.5, color: '#7F1D1D' }}>
+              Delete this unpaid bill? This cannot be undone.
+            </span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Button variant="secondary" onClick={() => setConfirmingDelete(false)}>Cancel</Button>
+              <Button variant="danger" loading={deleting} onClick={handleDelete}>Delete Bill</Button>
+            </div>
           </div>
         )}
       </div>

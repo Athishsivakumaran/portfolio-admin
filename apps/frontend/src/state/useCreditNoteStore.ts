@@ -13,6 +13,7 @@ interface CreditNoteState {
   fetchCreditNotes: (invoiceId: string) => Promise<void>;
   fetchAllCreditNotes: (companyId: string) => Promise<void>;
   createCreditNote: (form: NewCreditNoteForm, companyId: string, companyState?: string) => Promise<void>;
+  updateCreditNote: (id: string, form: NewCreditNoteForm, companyId: string, companyState?: string) => Promise<void>;
   deleteCreditNote: (id: string, invoiceId: string, amount: number, companyId: string) => Promise<void>;
 }
 
@@ -36,19 +37,37 @@ export const useCreditNoteStore = create<CreditNoteState>((set, get) => ({
 
   createCreditNote: async (form, companyId, companyState) => {
     set({ mutating: true });
-    await apiClient.post<CreditNote>('/api/v1/credit-notes', { companyId, companyState, form });
-    await get().fetchCreditNotes(form.invoice_id);
-    await get().fetchAllCreditNotes(companyId);
-    await useInvoiceStore.getState().fetchInvoices(companyId);
-    set({ mutating: false });
+    try {
+      await apiClient.post<CreditNote>('/api/v1/credit-notes', { companyId, companyState, form });
+      await get().fetchCreditNotes(form.invoice_id);
+      await get().fetchAllCreditNotes(companyId);
+      await useInvoiceStore.getState().fetchInvoices(companyId);
+    } finally {
+      set({ mutating: false });
+    }
+  },
+
+  updateCreditNote: async (id, form, companyId, companyState) => {
+    set({ mutating: true });
+    try {
+      await apiClient.patch<CreditNote>(`/api/v1/credit-notes/${id}`, { companyId, companyState, form });
+      await get().fetchCreditNotes(form.invoice_id);
+      await get().fetchAllCreditNotes(companyId);
+      await useInvoiceStore.getState().fetchInvoices(companyId);
+    } finally {
+      set({ mutating: false });
+    }
   },
 
   deleteCreditNote: async (id, invoiceId, amount, companyId) => {
     set({ mutating: true });
-    await apiClient.delete(`/api/v1/credit-notes/${id}`, { companyId, invoiceId, amount });
-    await get().fetchCreditNotes(invoiceId);
-    await get().fetchAllCreditNotes(companyId);
-    await useInvoiceStore.getState().fetchInvoices(companyId);
-    set({ mutating: false });
+    try {
+      await apiClient.delete(`/api/v1/credit-notes/${id}`, { companyId, invoiceId, amount });
+      await get().fetchCreditNotes(invoiceId);
+      await get().fetchAllCreditNotes(companyId);
+      await useInvoiceStore.getState().fetchInvoices(companyId);
+    } finally {
+      set({ mutating: false });
+    }
   },
 }));

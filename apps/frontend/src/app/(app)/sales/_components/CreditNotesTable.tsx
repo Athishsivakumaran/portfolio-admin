@@ -1,14 +1,25 @@
 'use client';
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useCreditNoteStore } from '@/store/useCreditNoteStore';
 import { useCompanyStore } from '@/store/useCompanyStore';
+import { useInvoiceStore } from '@/store/useInvoiceStore';
 import { AmountCell } from '@/components/ui/AmountCell';
+import { NewCreditNoteModal } from '@/components/modals/NewCreditNoteModal';
 import { formatDateShort } from '@/lib/formatters';
 import { SANS } from '@/lib/fonts';
+import type { CreditNote } from '@/types';
 
 export function CreditNotesTable() {
   const { allCreditNotes, loading, deleteCreditNote, mutating } = useCreditNoteStore();
   const { company } = useCompanyStore();
+  const invoices = useInvoiceStore(state => state.invoices);
+  const [editingCreditNote, setEditingCreditNote] = useState<CreditNote | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const editingInvoice = useMemo(
+    () => invoices.find(invoice => invoice.id === editingCreditNote?.invoice_id) ?? null,
+    [editingCreditNote?.invoice_id, invoices],
+  );
 
   useEffect(() => {
     if (company?.id) {
@@ -17,8 +28,15 @@ export function CreditNotesTable() {
   }, [company?.id]);
 
   return (
+    <>
     <div style={{ background: '#FFF', border: '1px solid #E5E7EB', borderRadius: 16, boxShadow: '0 1px 4px rgba(0,0,0,0.06)', overflowX: 'auto' }}>
-      <table style={{ width: '100%', minWidth: 860, borderCollapse: 'collapse', fontFamily: SANS }}>
+      {actionError && (
+        <div style={{ padding: '10px 14px', backgroundColor: '#FDF0EF', borderBottom: '1px solid #F5C6C6', fontFamily: SANS, fontSize: 12.5, color: '#C13535', display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+          <span>{actionError}</span>
+          <button onClick={() => setActionError(null)} style={{ background: 'none', border: 'none', color: '#C13535', cursor: 'pointer', padding: 0, fontSize: 16, lineHeight: 1 }}>×</button>
+        </div>
+      )}
+      <table style={{ width: '100%', minWidth: 920, borderCollapse: 'collapse', fontFamily: SANS }}>
         <thead>
           <tr style={{ background: '#FAFAF7' }}>
             {['CN #', 'Date', 'Against Invoice', 'Customer', 'Reason', 'Taxable', 'GST', 'Total', ''].map((h, i) => (
@@ -84,6 +102,23 @@ export function CreditNotesTable() {
                 <td style={{ padding: '10px 14px', borderBottom: border }}>
                   <button
                     onClick={() => {
+                      setActionError(null);
+                      const invoice = invoices.find(item => item.id === cn.invoice_id);
+                      if (!invoice) {
+                        setActionError(`Open or refresh the invoice list before editing ${cn.credit_note_number}.`);
+                        return;
+                      }
+                      setEditingCreditNote(cn);
+                    }}
+                    disabled={mutating}
+                    style={{ fontFamily: SANS, fontSize: 11.5, fontWeight: 600, color: '#1B4F82', backgroundColor: 'transparent', border: 'none', cursor: 'pointer', padding: '3px 8px', borderRadius: 4, opacity: mutating ? 0.5 : 1, marginRight: 4 }}
+                    onMouseEnter={e => { e.currentTarget.style.backgroundColor = '#EBF2FB'; }}
+                    onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => {
                       if (!company?.id) return;
                       if (!window.confirm(`Delete ${cn.credit_note_number}? This will restore the balance on ${cn.invoice_number}.`)) return;
                       deleteCreditNote(cn.id, cn.invoice_id, cn.total_amount, company.id);
@@ -102,5 +137,15 @@ export function CreditNotesTable() {
         </tbody>
       </table>
     </div>
+    {editingCreditNote && editingInvoice && company?.id && (
+      <NewCreditNoteModal
+        isOpen
+        onClose={() => setEditingCreditNote(null)}
+        invoice={editingInvoice}
+        companyId={company.id}
+        creditNote={editingCreditNote}
+      />
+    )}
+    </>
   );
 }

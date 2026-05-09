@@ -168,6 +168,46 @@ export async function createBill(app: FastifyInstance, companyId: string, form: 
   });
 }
 
+export async function deleteBill(app: FastifyInstance, billId: string, companyId: string) {
+  return withTransaction(app, async (client) => {
+    const existingResult = await client.query(
+      `
+        select paid_amount
+        from bills
+        where id = $1 and company_id = $2
+        for update
+      `,
+      [billId, companyId],
+    );
+    if (!existingResult.rowCount) {
+      throw new AppError(404, "BILL_NOT_FOUND", "Bill not found.");
+    }
+
+    const paymentResult = await client.query<{ count: string }>(
+      "select count(*) as count from payments where bill_id = $1 and company_id = $2",
+      [billId, companyId],
+    );
+    const linkedPayments = Number(paymentResult.rows[0]?.count ?? 0);
+    const paidAmount = Number(existingResult.rows[0].paid_amount ?? 0);
+
+    if (paidAmount > 0 || linkedPayments > 0) {
+      throw new AppError(
+        409,
+        "BILL_HAS_PAYMENTS",
+        "Remove linked payments before deleting this bill.",
+      );
+    }
+
+    const deleted = await client.query(
+      "delete from bills where id = $1 and company_id = $2 returning id",
+      [billId, companyId],
+    );
+    if (!deleted.rowCount) {
+      throw new AppError(404, "BILL_NOT_FOUND", "Bill not found.");
+    }
+  });
+}
+
 export async function createReceipt(app: FastifyInstance, companyId: string, form: NewReceiptForm) {
   return withTransaction(app, async (client) => {
     const tds = form.tds_amount ?? 0;
@@ -829,6 +869,20 @@ export async function createCreditNote(
       throw new AppError(404, "INVOICE_NOT_FOUND", "The linked invoice could not be found.");
     }
     const invoice = invoiceResult.rows[0];
+    const invoiceBalance = Math.max(
+      0,
+      Number(invoice.total_amount ?? 0) -
+        Number(invoice.received_amount ?? 0) -
+        Number(invoice.credited_amount ?? 0),
+    );
+
+    if (gst.total_amount > invoiceBalance) {
+      throw new AppError(
+        400,
+        "CREDIT_NOTE_EXCEEDS_INVOICE_BALANCE",
+        "Credit note total cannot exceed the remaining invoice balance.",
+      );
+    }
 
     const creditNoteResult = await client.query<{ id: string }>(
       `
@@ -903,8 +957,146 @@ export async function createCreditNote(
   });
 }
 
-export async function deleteCreditNote(app: FastifyInstance, creditNoteId: string, companyId: string, invoiceId: string, amount: number) {
+export async function updateCreditNote(
+  app: FastifyInstance,
+  creditNoteId: string,
+  companyId: string,
+  form: NewCreditNoteForm,
+  companyState?: string,
+) {
   return withTransaction(app, async (client) => {
+    const existingResult = await client.query(
+      `
+        select invoice_id, total_amount
+        from credit_notes
+        where id = $1 and company_id = $2
+        for update
+      `,
+      [creditNoteId, companyId],
+    );
+    if (!existingResult.rowCount) {
+      throw new AppError(404, "CREDIT_NOTE_NOT_FOUND", "Credit note not found.");
+    }
+
+    const existing = existingResult.rows[0];
+    if (existing.invoice_id !== form.invoice_id) {
+      throw new AppError(
+        400,
+        "CREDIT_NOTE_INVOICE_IMMUTABLE",
+        "A credit note cannot be moved to another invoice. Delete it and create a new one instead.",
+      );
+    }
+
+    const invoiceResult = await client.query(
+      `
+        select received_amount, credited_amount, total_amount, due_date, status
+        from invoices
+        where id = $1 and company_id = $2
+        for update
+      `,
+      [form.invoice_id, companyId],
+    );
+    if (!invoiceResult.rowCount) {
+      throw new AppError(404, "INVOICE_NOT_FOUND", "The linked invoice could not be found.");
+    }
+
+    const invoice = invoiceResult.rows[0];
+    const oldCreditTotal = Number(existing.total_amount ?? 0);
+    const creditedWithoutCurrent = Math.max(0, Number(invoice.credited_amount ?? 0) - oldCreditTotal);
+    const gst = calculateInvoiceTotals(form.line_items, form.place_of_supply, companyState);
+    const invoiceBalance = Math.max(
+      0,
+      Number(invoice.total_amount ?? 0) -
+        Number(invoice.received_amount ?? 0) -
+        creditedWithoutCurrent,
+    );
+
+    if (gst.total_amount > invoiceBalance) {
+      throw new AppError(
+        400,
+        "CREDIT_NOTE_EXCEEDS_INVOICE_BALANCE",
+        "Credit note total cannot exceed the remaining invoice balance.",
+      );
+    }
+
+    await client.query(
+      `
+        update credit_notes
+        set date = $1,
+            invoice_number = $2,
+            customer_name = $3,
+            customer_gstin = $4,
+            place_of_supply = $5,
+            reason = $6,
+            gst_type = $7,
+            taxable_amount = $8,
+            cgst_amount = $9,
+            sgst_amount = $10,
+            igst_amount = $11,
+            gst_amount = $12,
+            total_amount = $13,
+            notes = $14,
+            updated_at = now()
+        where id = $15 and company_id = $16
+      `,
+      [
+        form.date,
+        form.invoice_number,
+        form.customer_name,
+        form.customer_gstin ?? null,
+        form.place_of_supply,
+        form.reason ?? null,
+        gst.gst_type,
+        gst.taxable_amount,
+        gst.cgst_amount,
+        gst.sgst_amount,
+        gst.igst_amount,
+        gst.gst_amount,
+        gst.total_amount,
+        form.notes ?? null,
+        creditNoteId,
+        companyId,
+      ],
+    );
+
+    await client.query("delete from credit_note_line_items where credit_note_id = $1", [creditNoteId]);
+    await insertCreditNoteLineItems(client, creditNoteId, form.line_items);
+
+    const newCredited = creditedWithoutCurrent + gst.total_amount;
+    const newStatus = calculateInvoiceStatus(
+      Number(invoice.total_amount ?? 0),
+      Number(invoice.received_amount ?? 0),
+      (invoice.due_date as string | undefined) ?? undefined,
+      invoice.status,
+      newCredited,
+    );
+    await client.query(
+      "update invoices set credited_amount = $1, status = $2 where id = $3",
+      [newCredited, newStatus, form.invoice_id],
+    );
+  });
+}
+
+export async function deleteCreditNote(app: FastifyInstance, creditNoteId: string, companyId: string, invoiceId: string, _amount: number) {
+  return withTransaction(app, async (client) => {
+    const creditNoteResult = await client.query(
+      `
+        select invoice_id, total_amount
+        from credit_notes
+        where id = $1 and company_id = $2
+        for update
+      `,
+      [creditNoteId, companyId],
+    );
+    if (!creditNoteResult.rowCount) {
+      throw new AppError(404, "CREDIT_NOTE_NOT_FOUND", "Credit note not found.");
+    }
+
+    const creditNote = creditNoteResult.rows[0];
+    if (creditNote.invoice_id !== invoiceId) {
+      throw new AppError(400, "CREDIT_NOTE_INVOICE_MISMATCH", "Credit note does not belong to this invoice.");
+    }
+
     const invoiceResult = await client.query(
       `
         select received_amount, credited_amount, total_amount, due_date, status
@@ -927,7 +1119,7 @@ export async function deleteCreditNote(app: FastifyInstance, creditNoteId: strin
     }
 
     const invoice = invoiceResult.rows[0];
-    const newCredited = Math.max(0, Number(invoice.credited_amount ?? 0) - amount);
+    const newCredited = Math.max(0, Number(invoice.credited_amount ?? 0) - Number(creditNote.total_amount ?? 0));
     const newStatus = calculateInvoiceStatus(
       Number(invoice.total_amount ?? 0),
       Number(invoice.received_amount ?? 0),

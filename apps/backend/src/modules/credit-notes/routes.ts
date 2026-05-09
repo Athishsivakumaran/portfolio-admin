@@ -1,10 +1,10 @@
-import { creditNoteCreateSchema, creditNoteDeleteSchema, type NewCreditNoteForm } from "@profitkeeper/shared";
+import { creditNoteCreateSchema, creditNoteDeleteSchema, creditNoteUpdateSchema, type NewCreditNoteForm } from "@profitkeeper/shared";
 import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { requireCompanyAccess, requireCompanyWriter } from "../../lib/authz";
 import { AppError } from "../../lib/errors";
 import { ok } from "../../lib/http";
-import { createCreditNote, deleteCreditNote } from "../../lib/transactions";
+import { createCreditNote, deleteCreditNote, updateCreditNote } from "../../lib/transactions";
 
 const listQuerySchema = z.object({
   companyId: z.string().uuid().optional(),
@@ -36,7 +36,7 @@ export async function registerCreditNoteRoutes(app: FastifyInstance) {
           .eq("invoice_id", query.invoiceId)
       : app.supabaseAdmin
           .from("credit_notes")
-          .select("*")
+          .select("*, line_items:credit_note_line_items(*)")
           .eq("company_id", companyId!);
 
     const { data, error } = await queryBuilder.order("date", { ascending: false });
@@ -69,6 +69,28 @@ export async function registerCreditNoteRoutes(app: FastifyInstance) {
       .single();
     if (error) throw new AppError(500, "CREDIT_NOTE_FETCH_FAILED", error.message);
     return ok(request, reply, data, 201);
+  });
+
+  app.patch("/api/v1/credit-notes/:id", { onRequest: [app.authenticate] }, async (request, reply) => {
+    const params = z.object({ id: z.string().uuid() }).parse(request.params);
+    const body = creditNoteUpdateSchema.parse(request.body);
+    requireCompanyWriter(request, body.companyId);
+    const normalizedLineItems = body.form.line_items.map((lineItem: (typeof body.form.line_items)[number]) => ({
+      ...lineItem,
+      discount_percent: lineItem.discount_percent ?? 0,
+    }));
+    const normalizedForm: NewCreditNoteForm = {
+      ...body.form,
+      line_items: normalizedLineItems as NewCreditNoteForm["line_items"],
+    };
+    await updateCreditNote(app, params.id, body.companyId, normalizedForm, body.companyState);
+    const { data, error } = await app.supabaseAdmin
+      .from("credit_notes")
+      .select("*, line_items:credit_note_line_items(*)")
+      .eq("id", params.id)
+      .single();
+    if (error) throw new AppError(500, "CREDIT_NOTE_FETCH_FAILED", error.message);
+    return ok(request, reply, data);
   });
 
   app.delete("/api/v1/credit-notes/:id", { onRequest: [app.authenticate] }, async (request, reply) => {

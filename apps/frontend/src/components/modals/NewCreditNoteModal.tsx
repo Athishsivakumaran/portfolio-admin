@@ -6,7 +6,7 @@ import { useCompanyStore } from '@/store/useCompanyStore';
 import { todayISO } from '@/lib/formatters';
 import { SANS } from '@/lib/fonts';
 import { AmountCell } from '@/components/ui/AmountCell';
-import type { Invoice } from '@/types';
+import type { CreditNote, Invoice } from '@/types';
 
 const GST_RATES = [0, 5, 12, 18, 28];
 
@@ -35,10 +35,12 @@ interface Props {
   onClose: () => void;
   invoice: Invoice;
   companyId: string;
+  creditNote?: CreditNote;
 }
 
-function buildPrefilledLines(invoice: Invoice): LineItem[] {
-  const prefilled = (invoice.line_items ?? []).map(li => ({
+function buildPrefilledLines(invoice: Invoice, creditNote?: CreditNote): LineItem[] {
+  const sourceLines = creditNote?.line_items?.length ? creditNote.line_items : invoice.line_items ?? [];
+  const prefilled = sourceLines.map(li => ({
     description: li.description,
     hsn_sac: li.hsn_sac ?? '',
     unit: (li as typeof li & { unit?: string }).unit ?? 'NOS',
@@ -60,18 +62,27 @@ export function NewCreditNoteModal(props: Props) {
     return null;
   }
 
-  return <OpenedCreditNoteModal key={props.invoice.id} onClose={props.onClose} invoice={props.invoice} companyId={props.companyId} />;
+  return (
+    <OpenedCreditNoteModal
+      key={`${props.invoice.id}:${props.creditNote?.id ?? 'new'}`}
+      onClose={props.onClose}
+      invoice={props.invoice}
+      companyId={props.companyId}
+      creditNote={props.creditNote}
+    />
+  );
 }
 
-function OpenedCreditNoteModal({ onClose, invoice, companyId }: Omit<Props, 'isOpen'>) {
-  const { createCreditNote, mutating } = useCreditNoteStore();
+function OpenedCreditNoteModal({ onClose, invoice, companyId, creditNote }: Omit<Props, 'isOpen'>) {
+  const { createCreditNote, updateCreditNote, mutating } = useCreditNoteStore();
   const { company } = useCompanyStore();
   const companyState = company?.state ?? 'Tamil Nadu';
+  const isEditing = Boolean(creditNote);
 
-  const [date, setDate] = useState(() => todayISO());
-  const [reason, setReason] = useState('');
-  const [notes, setNotes] = useState('');
-  const [lines, setLines] = useState<LineItem[]>(() => buildPrefilledLines(invoice));
+  const [date, setDate] = useState(() => creditNote?.date ?? todayISO());
+  const [reason, setReason] = useState(() => creditNote?.reason ?? '');
+  const [notes, setNotes] = useState(() => creditNote?.notes ?? '');
+  const [lines, setLines] = useState<LineItem[]>(() => buildPrefilledLines(invoice, creditNote));
   const [saveError, setSaveError] = useState('');
   const [mounted, setMounted] = useState(false);
 
@@ -107,8 +118,13 @@ function OpenedCreditNoteModal({ onClose, invoice, companyId }: Omit<Props, 'isO
   }
   const grandTotal = taxableTotal + cgstTotal + sgstTotal + igstTotal;
 
-  // Max CN amount = invoice net balance
-  const invoiceNetBalance = Math.round(invoice.total_amount - invoice.received_amount - (invoice.credited_amount ?? 0));
+  // In edit mode, the current credit note amount is already included in credited_amount.
+  const invoiceNetBalance = Math.round(
+    invoice.total_amount -
+      invoice.received_amount -
+      (invoice.credited_amount ?? 0) +
+      (creditNote?.total_amount ?? 0),
+  );
 
   const updateLine = (i: number, patch: Partial<LineItem>) => {
     setLines(ls => ls.map((l, idx) => idx === i ? { ...l, ...patch } : l));
@@ -150,30 +166,32 @@ function OpenedCreditNoteModal({ onClose, invoice, companyId }: Omit<Props, 'isO
     }
 
     try {
-      await createCreditNote(
-        {
-          invoice_id: invoice.id,
-          invoice_number: invoice.invoice_number ?? '',
-          date,
-          customer_name: invoice.customer_name,
-          customer_gstin: invoice.customer_gstin ?? undefined,
-          place_of_supply: invoice.place_of_supply ?? companyState,
-          reason: reason.trim(),
-          line_items: validLines.map(li => ({
-            description: li.description,
-            hsn_sac: li.hsn_sac || undefined,
-            unit: li.unit,
-            quantity: li.quantity,
-            rate: li.rate,
-            discount_percent: li.discount_percent,
-            amount: li.quantity * li.rate * (1 - (li.discount_percent || 0) / 100),
-            gst_rate: li.gst_rate,
-          })),
-          notes: notes.trim() || undefined,
-        },
-        companyId,
-        companyState
-      );
+      const form = {
+        invoice_id: invoice.id,
+        invoice_number: invoice.invoice_number ?? '',
+        date,
+        customer_name: invoice.customer_name,
+        customer_gstin: invoice.customer_gstin ?? undefined,
+        place_of_supply: invoice.place_of_supply ?? companyState,
+        reason: reason.trim(),
+        line_items: validLines.map(li => ({
+          description: li.description,
+          hsn_sac: li.hsn_sac || undefined,
+          unit: li.unit,
+          quantity: li.quantity,
+          rate: li.rate,
+          discount_percent: li.discount_percent,
+          amount: li.quantity * li.rate * (1 - (li.discount_percent || 0) / 100),
+          gst_rate: li.gst_rate,
+        })),
+        notes: notes.trim() || undefined,
+      };
+
+      if (creditNote) {
+        await updateCreditNote(creditNote.id, form, companyId, companyState);
+      } else {
+        await createCreditNote(form, companyId, companyState);
+      }
       onClose();
     } catch (err) {
       console.error('[NewCreditNoteModal] save failed:', err);
@@ -211,7 +229,7 @@ function OpenedCreditNoteModal({ onClose, invoice, companyId }: Omit<Props, 'isO
         {/* Header */}
         <div style={{ padding: '16px 24px', borderBottom: '1px solid #E5E7EB', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ fontFamily: SANS, fontSize: 15, fontWeight: 700, color: '#1A1D23' }}>Credit Note</span>
+            <span style={{ fontFamily: SANS, fontSize: 15, fontWeight: 700, color: '#1A1D23' }}>{isEditing ? 'Edit Credit Note' : 'Credit Note'}</span>
             <span style={{ fontFamily: SANS, fontSize: 12, backgroundColor: '#FEF4E8', color: '#A8560A', padding: '3px 10px', borderRadius: 20, fontWeight: 600 }}>
               against {invoice.invoice_number ?? '— Draft —'}
             </span>
@@ -376,7 +394,7 @@ function OpenedCreditNoteModal({ onClose, invoice, companyId }: Omit<Props, 'isO
             <button type="button" onClick={handleSave} disabled={mutating} style={{ fontFamily: SANS, fontSize: 13, fontWeight: 600, padding: '8px 18px', borderRadius: 10, border: 'none', backgroundColor: '#A8560A', color: '#FFF', cursor: 'pointer', opacity: mutating ? 0.7 : 1 }}
               onMouseEnter={e => { if (!mutating) e.currentTarget.style.backgroundColor = '#8d460a'; }}
               onMouseLeave={e => { e.currentTarget.style.backgroundColor = '#A8560A'; }}
-            >{mutating ? 'Saving…' : 'Issue Credit Note'}</button>
+            >{mutating ? 'Saving…' : isEditing ? 'Save Credit Note' : 'Issue Credit Note'}</button>
           </div>
         </div>
       </div>

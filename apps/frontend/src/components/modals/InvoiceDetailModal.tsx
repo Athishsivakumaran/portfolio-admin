@@ -12,7 +12,7 @@ import { formatDate, formatDateShort } from '@/lib/formatters';
 import { SANS } from '@/lib/fonts';
 import { NewInvoiceModal } from '@/components/modals/NewInvoiceModal';
 import { NewCreditNoteModal } from '@/components/modals/NewCreditNoteModal';
-import type { Invoice } from '@/types';
+import type { CreditNote, Invoice } from '@/types';
 
 const row = (label: string, value: React.ReactNode) => (
   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', padding: '6px 0', borderBottom: '1px solid #F7F8FA' }}>
@@ -34,6 +34,7 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
   const toast = useToast();
   const [editOpen, setEditOpen] = useState(false);
   const [cnOpen, setCnOpen] = useState(false);
+  const [editingCreditNote, setEditingCreditNote] = useState<CreditNote | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [approving, setApproving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -79,12 +80,12 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
     if (!invoice) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      if (editOpen || cnOpen) return; // child modal owns Escape
+      if (editOpen || cnOpen || editingCreditNote) return; // child modal owns Escape
       onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [invoice, onClose, editOpen, cnOpen]);
+  }, [invoice, onClose, editOpen, cnOpen, editingCreditNote]);
 
   // Lock body scroll while modal is open
   useEffect(() => {
@@ -379,6 +380,15 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                         <span style={{ fontFamily: SANS, fontSize: 13, fontWeight: 700, color: '#A8560A' }}>−₹{cn.total_amount.toLocaleString('en-IN')}</span>
                         <button
+                          onClick={() => setEditingCreditNote(cn)}
+                          disabled={cnMutating}
+                          style={{ fontFamily: SANS, fontSize: 11, fontWeight: 600, color: '#1B4F82', backgroundColor: 'transparent', border: 'none', cursor: 'pointer', padding: '2px 6px', borderRadius: 4, opacity: cnMutating ? 0.5 : 1 }}
+                          onMouseEnter={e => { e.currentTarget.style.backgroundColor = '#EBF2FB'; }}
+                          onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                        >
+                          Edit
+                        </button>
+                        <button
                           onClick={() => {
                             if (!window.confirm(`Delete credit note ${cn.credit_note_number}? This will restore the invoice balance.`)) return;
                             deleteCreditNote(cn.id, invoice.id, cn.total_amount, invoice.company_id);
@@ -422,6 +432,14 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
         onClose={() => setCnOpen(false)}
         invoice={invoice}
         companyId={invoice.company_id}
+      />
+
+      <NewCreditNoteModal
+        isOpen={editingCreditNote !== null}
+        onClose={() => setEditingCreditNote(null)}
+        invoice={invoice}
+        companyId={invoice.company_id}
+        creditNote={editingCreditNote ?? undefined}
       />
     </>
   );

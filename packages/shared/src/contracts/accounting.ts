@@ -114,6 +114,10 @@ export const billUpdateSchema = z.object({
   }),
 });
 
+export const billDeleteSchema = z.object({
+  companyId: z.string().uuid(),
+});
+
 export const invoiceCreateSchema = z.object({
   companyId: z.string().uuid(),
   companyState: z.string().optional(),
@@ -184,6 +188,12 @@ export const creditNoteCreateSchema = z.object({
     line_items: z.array(invoiceLineItemInputSchema).min(1),
     notes: z.string().optional(),
   }),
+});
+
+export const creditNoteUpdateSchema = z.object({
+  companyId: z.string().uuid(),
+  companyState: z.string().optional(),
+  form: creditNoteCreateSchema.shape.form,
 });
 
 export const creditNoteDeleteSchema = z.object({

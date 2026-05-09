@@ -11,6 +11,7 @@ interface BillState {
   createBill: (form: NewBillForm, companyId: string) => Promise<void>;
   updateBill: (id: string, fields: Partial<Bill>, companyId: string) => Promise<void>;
   updatePaid: (billId: string, paid: number, companyId: string) => Promise<void>;
+  deleteBill: (billId: string, companyId: string) => Promise<void>;
 }
 
 export const useBillStore = create<BillState>((set, get) => ({
@@ -36,6 +37,11 @@ export const useBillStore = create<BillState>((set, get) => ({
 
   updatePaid: async (billId, paid, companyId) => {
     await apiClient.patch<Bill>(`/api/v1/bills/${billId}/paid`, { companyId, paid });
+    await get().fetchBills(companyId);
+  },
+
+  deleteBill: async (billId, companyId) => {
+    await apiClient.delete(`/api/v1/bills/${billId}`, { companyId });
     await get().fetchBills(companyId);
   },
 }));

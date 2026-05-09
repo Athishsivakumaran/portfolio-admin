@@ -1,10 +1,10 @@
-import { calculateBillGST, billCreateSchema, billUpdateSchema, calculateBillStatus } from "@profitkeeper/shared";
+import { calculateBillGST, billCreateSchema, billDeleteSchema, billUpdateSchema, calculateBillStatus } from "@profitkeeper/shared";
 import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { requireCompanyAccess, requireCompanyWriter } from "../../lib/authz";
 import { AppError } from "../../lib/errors";
 import { ok } from "../../lib/http";
-import { createBill } from "../../lib/transactions";
+import { createBill, deleteBill } from "../../lib/transactions";
 
 const listQuerySchema = z.object({
   companyId: z.string().uuid(),
@@ -122,5 +122,13 @@ export async function registerBillRoutes(app: FastifyInstance) {
 
     if (error) throw new AppError(500, "BILL_PAID_UPDATE_FAILED", error.message);
     return ok(request, reply, data);
+  });
+
+  app.delete("/api/v1/bills/:id", { onRequest: [app.authenticate] }, async (request, reply) => {
+    const params = z.object({ id: z.string().uuid() }).parse(request.params);
+    const body = billDeleteSchema.parse(request.body);
+    requireCompanyWriter(request, body.companyId);
+    await deleteBill(app, params.id, body.companyId);
+    return ok(request, reply, { id: params.id });
   });
 }
