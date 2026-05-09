@@ -21,10 +21,10 @@ In Supabase:
 
 Auth configuration for launch:
 
-- enable `Email`
+- enable `Google`
+- disable `Email`
 - disable open self-signup
-- keep email confirmation on
-- keep Google off for the pilot
+- keep access invite-only through `user_profiles`
 
 Redirect configuration:
 
@@ -44,8 +44,7 @@ Use the repo's blueprint:
 
 Render should point to:
 
-- `rootDir: apps/backend`
-- `dockerfilePath: ./Dockerfile`
+- `dockerfilePath: apps/backend/Dockerfile`
 - `dockerContext: .`
 
 Set these synced environment variables in Render:
@@ -95,9 +94,9 @@ This replaces the older GitHub Pages-only publishing path for the client-facing 
 
 Create these secrets in GitHub Actions:
 
-- `VERCEL_LANDING_DEPLOY_HOOK_URL`
 - `VERCEL_APP_DEPLOY_HOOK_URL`
 - `RENDER_API_DEPLOY_HOOK_URL`
+- `VERCEL_LANDING_DEPLOY_HOOK_URL` if the separate landing project is ready
 
 The repo workflow:
 
@@ -106,7 +105,9 @@ The repo workflow:
 Behavior:
 
 - waits for `CI` to succeed on `main`
-- then POSTs to the Vercel landing hook
+- validates required deploy hook secrets in one preflight job
+- skips landing deploy when the optional landing hook is not configured
+- then POSTs to the Vercel landing hook when present
 - then POSTs to the Vercel app hook
 - then POSTs to the Render API hook
 
@@ -133,9 +134,9 @@ After the deploy is live:
 1. landing loads publicly on Vercel
 2. API `/ready` returns `200`
 3. app `/api/health` returns `200`
-4. `/api/v1/auth/providers` shows email enabled and Google off
+4. `/api/v1/auth/providers` shows email disabled and Google enabled
 5. unprovisioned user is rejected
-6. invited user can sign in through magic link
+6. invited user can sign in with Google
 7. admin can create a business
 8. admin can invite and update business users
 9. access requests appear in the admin queue

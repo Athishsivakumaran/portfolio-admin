@@ -9,8 +9,46 @@ on:
   workflow_dispatch:
 
 jobs:
-  deploy-landing:
+  preflight:
     if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
+    runs-on: ubuntu-latest
+    outputs:
+      has_landing_hook: ${{ steps.validate.outputs.has_landing_hook }}
+    steps:
+      - name: Validate production deploy hook secrets
+        id: validate
+        env:
+          VERCEL_LANDING_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_LANDING_DEPLOY_HOOK_URL }}
+          VERCEL_APP_DEPLOY_HOOK_URL: ${{ secrets.VERCEL_APP_DEPLOY_HOOK_URL }}
+          RENDER_API_DEPLOY_HOOK_URL: ${{ secrets.RENDER_API_DEPLOY_HOOK_URL }}
+        run: |
+          missing=0
+
+          for secret_name in \
+            VERCEL_APP_DEPLOY_HOOK_URL \
+            RENDER_API_DEPLOY_HOOK_URL
+          do
+            if [ -z "${!secret_name}" ]; then
+              echo "Missing ${secret_name} secret." >&2
+              missing=1
+            fi
+          done
+
+          if [ -n "$VERCEL_LANDING_DEPLOY_HOOK_URL" ]; then
+            echo "has_landing_hook=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_landing_hook=false" >> "$GITHUB_OUTPUT"
+            echo "No landing deploy hook configured; skipping landing deploy." >&2
+          fi
+
+          if [ "$missing" -ne 0 ]; then
+            echo "Create the missing GitHub Actions secrets before running production deploy." >&2
+            exit 1
+          fi
+
+  deploy-landing:
+    needs: preflight
+    if: ${{ needs.preflight.outputs.has_landing_hook == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Trigger Vercel landing deploy hook
@@ -24,7 +62,7 @@ jobs:
           curl --fail --show-error --silent -X POST "$DEPLOY_HOOK_URL"
 
   deploy-app:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
+    needs: preflight
     runs-on: ubuntu-latest
     steps:
       - name: Trigger Vercel app deploy hook
@@ -38,7 +76,7 @@ jobs:
           curl --fail --show-error --silent -X POST "$DEPLOY_HOOK_URL"
 
   deploy-api:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
+    needs: preflight
     runs-on: ubuntu-latest
     steps:
       - name: Trigger Render API deploy hook
