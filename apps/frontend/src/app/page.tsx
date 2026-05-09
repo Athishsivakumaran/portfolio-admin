@@ -52,20 +52,18 @@ function shouldOfferAccessRequest(code: string) {
 function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const initialCode = searchParams.get("code") ?? "";
+  const initialAccessRequestMode = shouldOfferAccessRequest(initialCode);
   const [loading, setLoading]                   = useState(true);
   const [signingIn, setSigningIn]               = useState(false);
-  const [sendingMagicLink, setSendingMagicLink] = useState(false);
-  const [email, setEmail]                       = useState("");
-  const [emailSent, setEmailSent]               = useState("");
-  const [error, setError]                       = useState(searchParams.get("error") ?? "");
-  const [, setErrorCode]                        = useState(searchParams.get("code") ?? "");
+  const [error, setError]                       = useState(initialAccessRequestMode ? "" : searchParams.get("error") ?? "");
   const [authProviders, setAuthProviders]       = useState<AuthProviders>({ email: true, google: false });
   const [requestName, setRequestName]           = useState("");
   const [requestEmail, setRequestEmail]         = useState(searchParams.get("email") ?? "");
   const [requestPhone, setRequestPhone]         = useState("");
   const [requestSending, setRequestSending]     = useState(false);
   const [requestSuccess, setRequestSuccess]     = useState("");
-  const [showAccessRequest, setShowAccessRequest] = useState(shouldOfferAccessRequest(searchParams.get("code") ?? ""));
+  const [showAccessRequest, setShowAccessRequest] = useState(initialAccessRequestMode);
 
   useEffect(() => {
     let cancelled = false;
@@ -89,11 +87,12 @@ function LoginPage() {
         } catch (caught) {
           if (cancelled) return;
           if (caught instanceof ApiRequestError) {
-            setError(caught.message);
-            setErrorCode(caught.code);
             if (shouldOfferAccessRequest(caught.code)) {
+              setError("");
               setShowAccessRequest(true);
               setRequestEmail(session.user.email ?? "");
+            } else {
+              setError(caught.message);
             }
           } else {
             setError(caught instanceof Error ? caught.message : "Your account could not be opened.");
@@ -113,7 +112,6 @@ function LoginPage() {
   const signInWithGoogle = async () => {
     setSigningIn(true);
     setError("");
-    setEmailSent("");
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${window.location.origin}/auth/callback` },
@@ -122,41 +120,6 @@ function LoginPage() {
       setError(error.message);
       setSigningIn(false);
     }
-  };
-
-  const sendMagicLink = async () => {
-    const normalizedEmail = email.trim().toLowerCase();
-    if (!normalizedEmail) {
-      setError("Enter your work email to receive a sign-in link.");
-      return;
-    }
-
-    setSendingMagicLink(true);
-    setError("");
-    setEmailSent("");
-
-    const { error } = await supabase.auth.signInWithOtp({
-      email: normalizedEmail,
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/callback`,
-        shouldCreateUser: false,
-      },
-    });
-
-    if (error) {
-      const message = error.message.toLowerCase().includes("signups not allowed")
-        ? "This email does not have access yet. Ask your ProfitKeeper admin to invite you, or send an access request below."
-        : error.message;
-      setError(message);
-      setErrorCode("ACCOUNT_NOT_PROVISIONED");
-      setShowAccessRequest(true);
-      setRequestEmail(normalizedEmail);
-      setSendingMagicLink(false);
-      return;
-    }
-
-    setEmailSent(normalizedEmail);
-    setSendingMagicLink(false);
   };
 
   const submitAccessRequest = async () => {
@@ -203,11 +166,6 @@ function LoginPage() {
     } finally {
       setRequestSending(false);
     }
-  };
-
-  const signOutCurrentUser = async () => {
-    await supabase.auth.signOut();
-    window.location.replace("/");
   };
 
   if (loading) {
@@ -261,8 +219,14 @@ function LoginPage() {
           </div>
 
           <div className="bg-white rounded-xl border border-gray-200 p-8">
-            <h2 className="text-xl font-semibold text-gray-900 mb-1">Welcome back</h2>
-            <p className="text-sm text-gray-500 mb-6">Sign in to manage your books</p>
+            <h2 className="text-xl font-semibold text-gray-900 mb-1">
+              {showAccessRequest ? "You do not have access yet" : "Welcome back"}
+            </h2>
+            <p className="text-sm text-gray-500 mb-6">
+              {showAccessRequest
+                ? "Send your details and an admin will review your request."
+                : "Sign in with your approved Google account."}
+            </p>
 
             {error && (
               <div className="mb-4 px-3 py-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-600">
@@ -270,16 +234,10 @@ function LoginPage() {
               </div>
             )}
 
-            {emailSent && (
-              <div className="mb-4 px-3 py-2.5 bg-emerald-50 border border-emerald-200 rounded-lg text-xs text-emerald-700">
-                Magic link sent to <span className="font-medium">{emailSent}</span>. Use the latest email invite or sign-in link from ProfitKeeper.
-              </div>
-            )}
-
-            {authProviders.google && (
+            {!showAccessRequest && authProviders.google && (
               <button
                 onClick={signInWithGoogle}
-                disabled={signingIn || sendingMagicLink}
+                disabled={signingIn}
                 className="w-full flex items-center justify-center gap-3 px-4 py-2.5 border border-gray-200 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition-all duration-200 disabled:opacity-50 cursor-pointer"
               >
                 {signingIn ? (
@@ -296,43 +254,11 @@ function LoginPage() {
               </button>
             )}
 
-            {authProviders.email && (
-              <>
-                {authProviders.google && (
-                  <div className="my-5 flex items-center gap-3 text-[11px] uppercase tracking-[0.22em] text-gray-400">
-                    <div className="h-px flex-1 bg-gray-200" />
-                    <span>Email link</span>
-                    <div className="h-px flex-1 bg-gray-200" />
-                  </div>
-                )}
-
-                <div className="space-y-3">
-                  <input
-                    type="email"
-                    inputMode="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    placeholder="name@company.com"
-                    className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition focus:border-gray-400"
-                  />
-                  <button
-                    type="button"
-                    onClick={sendMagicLink}
-                    disabled={signingIn || sendingMagicLink}
-                    className="w-full rounded-lg bg-gray-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {sendingMagicLink ? "Sending link…" : "Email me a sign-in link"}
-                  </button>
-                </div>
-              </>
-            )}
-
             {showAccessRequest && (
-              <div className="mt-5 rounded-xl border border-sky-200 bg-sky-50 p-4">
-                <h3 className="text-sm font-semibold text-sky-900">Request access</h3>
+              <div className="rounded-xl border border-sky-200 bg-sky-50 p-4">
+                <h3 className="text-sm font-semibold text-sky-900">Request access to ProfitKeeper</h3>
                 <p className="mt-1 text-xs leading-5 text-sky-800">
-                  If your account is not set up yet, share your details here. The admin will see this as a follow-up inside ProfitKeeper.
+                  This Google account is not approved for the app. Share your details here and the admin will see it as a follow-up inside ProfitKeeper.
                 </p>
 
                 {requestSuccess && (
@@ -372,31 +298,26 @@ function LoginPage() {
                       type="button"
                       onClick={submitAccessRequest}
                       disabled={requestSending}
-                      className="flex-1 rounded-lg bg-sky-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-60"
+                      className="w-full rounded-lg bg-sky-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-sky-800 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {requestSending ? "Sending request…" : "Send access request"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={signOutCurrentUser}
-                      className="rounded-lg border border-sky-200 bg-white px-4 py-2.5 text-sm font-medium text-sky-900 transition hover:bg-sky-100"
-                    >
-                      Use another account
                     </button>
                   </div>
                 </div>
               </div>
             )}
 
-            {!authProviders.email && !authProviders.google && (
+            {!showAccessRequest && !authProviders.google && (
               <div className="mt-4 px-3 py-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-700">
-                Sign-in is temporarily unavailable for this environment. Enable at least one auth provider in the backend config.
+                Google sign-in is temporarily unavailable for this environment.
               </div>
             )}
 
-            <p className="mt-4 text-center text-xs text-gray-400">
-              Invite-only access. Your email must already be provisioned by a ProfitKeeper admin.
-            </p>
+            {!showAccessRequest && (
+              <p className="mt-4 text-center text-xs text-gray-400">
+                Invite-only access. Your Google email must already be provisioned by a ProfitKeeper admin.
+              </p>
+            )}
 
             <p className="mt-6 text-center text-xs text-gray-400">
               Your data is encrypted and secure.
