@@ -50,6 +50,6 @@ services:
       - key: PGSSL
         value: true
       - key: AUTH_EMAIL_ENABLED
-        value: true
+        value: false
       - key: AUTH_GOOGLE_ENABLED
         value: true
