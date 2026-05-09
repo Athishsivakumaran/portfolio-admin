@@ -4,8 +4,30 @@ import { useEffect, Suspense } from 'react';
 import { ApiRequestError, apiClient } from '@/lib/client/api';
 import { supabase } from '@/lib/supabaseClient';
 
+function redirectToAccessRequest(message: string, email?: string, code = 'ACCOUNT_NOT_PROVISIONED') {
+  const query = new URLSearchParams({
+    code,
+    error: message,
+  });
+
+  if (email) query.set('email', email);
+
+  window.location.replace(`/?${query.toString()}`);
+}
+
 function CallbackHandler() {
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const oauthError = params.get('error_description') || params.get('error');
+    if (oauthError) {
+      redirectToAccessRequest(
+        oauthError.toLowerCase().includes('signup')
+          ? 'This Google account is not set up yet. Send an access request and an admin can review it.'
+          : oauthError,
+      );
+      return;
+    }
+
     // Supabase v2 automatically exchanges the OAuth code from the URL
     // (detectSessionInUrl: true is the default). We just listen for the
     // resulting SIGNED_IN event and redirect based on the user's role.
@@ -18,16 +40,9 @@ function CallbackHandler() {
             window.location.replace(auth.role === 'admin' ? '/admin' : '/dashboard');
           } catch (caught) {
             const message = caught instanceof Error ? caught.message : 'Your account could not be opened.';
-            const code = caught instanceof ApiRequestError ? caught.code : '';
+            const code = caught instanceof ApiRequestError ? caught.code : 'ACCOUNT_NOT_PROVISIONED';
             const email = session.user.email ?? '';
-            const query = new URLSearchParams({
-              error: message,
-            });
-
-            if (code) query.set('code', code);
-            if (email) query.set('email', email);
-
-            window.location.replace(`/?${query.toString()}`);
+            redirectToAccessRequest(message, email, code);
           }
         }
 
