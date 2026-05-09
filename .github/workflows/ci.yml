@@ -31,4 +31,4 @@ jobs:
         run: npm run build
 
       - name: Docker build smoke test
-        run: docker compose build
+        run: FRONTEND_ENV_FILE=./apps/frontend/.env.example BACKEND_ENV_FILE=./apps/backend/.env.example docker compose build
