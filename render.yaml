@@ -4,8 +4,7 @@ services:
     runtime: docker
     plan: starter
     branch: main
-    rootDir: apps/backend
-    dockerfilePath: ./Dockerfile
+    dockerfilePath: apps/backend/Dockerfile
     dockerContext: .
     autoDeploy: false
     healthCheckPath: /ready
