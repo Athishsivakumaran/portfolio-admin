@@ -23,14 +23,54 @@ type ApiResponse<T> =
   | { ok: true; data: T; meta?: { requestId?: string } }
   | { ok: false; error: ApiErrorPayload };
 
+const SESSION_WAIT_MS = 4000;
+const SESSION_POLL_MS = 150;
+
+function sleep(ms: number) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function friendlyApiError(error: ApiErrorPayload) {
+  if (error.code === "UNAUTHENTICATED" && /bearer token|access token|jwt/i.test(error.message)) {
+    return new ApiRequestError(
+      "Your sign-in session is not ready or has expired. Please sign in again.",
+      "SESSION_REQUIRED",
+      error.details,
+      error.requestId,
+    );
+  }
+
+  return new ApiRequestError(
+    error.message,
+    error.code,
+    error.details,
+    error.requestId,
+  );
+}
+
 async function getAuthorizationHeader() {
   try {
     const { supabase } = await import("@/lib/supabaseClient");
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
+    const deadline = Date.now() + SESSION_WAIT_MS;
 
-    return session?.access_token ? `Bearer ${session.access_token}` : undefined;
+    while (Date.now() <= deadline) {
+      const {
+        data: { session },
+        error,
+      } = await supabase.auth.getSession();
+
+      if (error) {
+        throw error;
+      }
+
+      if (session?.access_token) {
+        return `Bearer ${session.access_token}`;
+      }
+
+      await sleep(SESSION_POLL_MS);
+    }
+
+    return undefined;
   } catch {
     return undefined;
   }
@@ -56,10 +96,17 @@ async function request<T>(
   },
 ): Promise<T> {
   const authorization = await getAuthorizationHeader();
+  if (!authorization) {
+    throw new ApiRequestError(
+      "Your sign-in session is not ready or has expired. Please sign in again.",
+      "SESSION_REQUIRED",
+    );
+  }
+
   const response = await fetch(buildUrl(path, options?.query), {
     method,
     headers: {
-      ...(authorization ? { Authorization: authorization } : {}),
+      Authorization: authorization,
       ...(options?.body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
     body: options?.body === undefined ? undefined : JSON.stringify(options.body),
@@ -70,12 +117,7 @@ async function request<T>(
 
   if (!response.ok || !payload?.ok) {
     if (payload && !payload.ok) {
-      throw new ApiRequestError(
-        payload.error.message,
-        payload.error.code,
-        payload.error.details,
-        payload.error.requestId,
-      );
+      throw friendlyApiError(payload.error);
     }
 
     throw new ApiRequestError(`Request failed with status ${response.status}`, "HTTP_REQUEST_FAILED");
