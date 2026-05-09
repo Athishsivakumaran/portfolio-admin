@@ -52,4 +52,4 @@ services:
       - key: AUTH_EMAIL_ENABLED
         value: true
       - key: AUTH_GOOGLE_ENABLED
-        value: false
+        value: true
