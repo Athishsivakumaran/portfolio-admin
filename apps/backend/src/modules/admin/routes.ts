@@ -18,6 +18,11 @@ import { ok } from "../../lib/http";
 import { ensureNumberingSettings } from "../../lib/numbering";
 import { updatePayment, updateReceipt } from "../../lib/transactions";
 
+const adminCompanyDeleteSchema = z.object({
+  confirmName: z.string().min(1),
+  deleteAuditEvents: z.boolean().optional().default(false),
+});
+
 function mapEntryRow(row: Record<string, unknown>) {
   return {
     id: row.id as string,
@@ -591,5 +596,86 @@ export async function registerAdminRoutes(app: FastifyInstance) {
     });
 
     return ok(request, reply, user);
+  });
+
+  app.delete("/api/v1/admin/companies/:companyId", { onRequest: [app.authenticate] }, async (request, reply) => {
+    const auth = requireAdmin(request);
+    const params = z.object({ companyId: z.string().uuid() }).parse(request.params);
+    const body = adminCompanyDeleteSchema.parse(request.body);
+
+    const companyResult = await app.supabaseAdmin
+      .from("companies")
+      .select("id, name")
+      .eq("id", params.companyId)
+      .single();
+
+    if (companyResult.error || !companyResult.data) {
+      throw new AppError(404, "COMPANY_NOT_FOUND", companyResult.error?.message ?? "Company not found.");
+    }
+
+    if (companyResult.data.name !== body.confirmName) {
+      throw new AppError(400, "COMPANY_DELETE_CONFIRMATION_MISMATCH", "Company name confirmation did not match.");
+    }
+
+    const client = await app.db.connect();
+    try {
+      await client.query("begin");
+      await client.query(
+        `
+          delete from credit_note_line_items
+           where credit_note_id in (select id from credit_notes where company_id = $1)
+        `,
+        [params.companyId],
+      );
+      await client.query("delete from credit_notes where company_id = $1", [params.companyId]);
+      await client.query("delete from receipts where company_id = $1", [params.companyId]);
+      await client.query("delete from payments where company_id = $1", [params.companyId]);
+      await client.query(
+        `
+          delete from invoice_line_items
+           where invoice_id in (select id from invoices where company_id = $1)
+        `,
+        [params.companyId],
+      );
+      await client.query("delete from invoices where company_id = $1", [params.companyId]);
+      await client.query("delete from bills where company_id = $1", [params.companyId]);
+      await client.query("delete from customers where company_id = $1", [params.companyId]);
+      await client.query("delete from vendors where company_id = $1", [params.companyId]);
+      await client.query("delete from gst_filings where company_id = $1", [params.companyId]);
+      await client.query("delete from document_sequences where company_id = $1", [params.companyId]);
+      await client.query("delete from numbering_settings where company_id = $1", [params.companyId]);
+      await client.query("delete from user_profiles where company_id = $1", [params.companyId]);
+
+      if (body.deleteAuditEvents) {
+        await client.query("delete from app_audit_events where company_id = $1", [params.companyId]);
+      }
+
+      await client.query("delete from companies where id = $1", [params.companyId]);
+      await client.query("commit");
+    } catch (error) {
+      await client.query("rollback");
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    if (!body.deleteAuditEvents) {
+      await recordAuditEvent(app, {
+        actorUserId: auth.userId,
+        companyId: null,
+        action: "company.deleted",
+        entityType: "company",
+        entityId: params.companyId,
+        requestId: request.id,
+        metadata: buildRequestAuditMetadata(request, {
+          name: companyResult.data.name,
+        }),
+      });
+    }
+
+    return ok(request, reply, {
+      id: params.companyId,
+      name: companyResult.data.name,
+    });
   });
 }
