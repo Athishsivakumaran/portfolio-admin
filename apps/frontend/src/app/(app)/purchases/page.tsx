@@ -47,19 +47,19 @@ const ActionBtn = ({ label, color, bg, onClick }: { label: string; color: string
 function SortHeader({
   label,
   field,
-  sortField,
-  sortDir,
+  billSortField,
+  billSortDir,
   onToggle,
   align = 'left',
 }: {
   label: string;
   field: SortField;
-  sortField: SortField;
-  sortDir: SortDir;
+  billSortField: SortField;
+  billSortDir: SortDir;
   onToggle: (field: SortField) => void;
   align?: 'left' | 'right';
 }) {
-  const active = sortField === field;
+  const active = billSortField === field;
   return (
     <th
       style={{ ...(align === 'right' ? thRight : thBase), cursor: 'pointer', userSelect: 'none' }}
@@ -67,7 +67,7 @@ function SortHeader({
     >
       <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
         {label}
-        {active && (sortDir === 'asc' ? <ChevronUp size={12} /> : <ChevronDown size={12} />)}
+        {active && (billSortDir === 'asc' ? <ChevronUp size={12} /> : <ChevronDown size={12} />)}
       </span>
     </th>
   );
@@ -83,14 +83,15 @@ export default function PurchasesPage() {
   const [showNewBill, setShowNewBill]   = useState(false);
   const [paymentFor, setPaymentFor]     = useState<Bill | null>(null);
   const [detailBill, setDetailBill]     = useState<Bill | null>(null);
-  const [sortField, setSortField]       = useState<SortField>('date');
-  const [sortDir, setSortDir]           = useState<SortDir>('desc');
+  const [billSortField, setBillSortField]       = useState<SortField>('bill_number');
+  const [billSortDir, setBillSortDir]           = useState<SortDir>('desc');
 
   useEffect(() => { if (company?.id) fetchBills(company.id); }, [fetchBills, company?.id]);
+  useEffect(() => { setBillSortField('bill_number'); setBillSortDir('desc'); }, []);
 
   const toggleSort = (field: SortField) => {
-    if (sortField === field) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
-    else { setSortField(field); setSortDir(field === 'date' ? 'desc' : 'asc'); }
+    if (billSortField === field) setBillSortDir(d => d === 'asc' ? 'desc' : 'asc');
+    else { setBillSortField(field); setBillSortDir(field === 'date' ? 'desc' : 'asc'); }
   };
 
   const filtered = bills.filter(bill => {
@@ -102,9 +103,9 @@ export default function PurchasesPage() {
     const matchTo = !dateTo || bill.date <= dateTo;
     return matchSearch && matchStatus && matchFrom && matchTo;
   }).sort((a, b) => {
-    const dir = sortDir === 'asc' ? 1 : -1;
+    const dir = billSortDir === 'asc' ? 1 : -1;
     let av: string | number, bv: string | number;
-    switch (sortField) {
+    switch (billSortField) {
       case 'date':         av = a.date;          bv = b.date;          break;
       case 'bill_number':  av = a.bill_number;   bv = b.bill_number;   break;
       case 'vendor_name':  av = a.vendor_name;   bv = b.vendor_name;   break;
@@ -208,16 +209,16 @@ export default function PurchasesPage() {
             <table style={{ width: '100%', minWidth: 920, borderCollapse: 'collapse', fontFamily: SANS }}>
               <thead>
                 <tr>
-                  <SortHeader label="Bill #" field="bill_number" sortField={sortField} sortDir={sortDir} onToggle={toggleSort} />
-                  <SortHeader label="Date" field="date" sortField={sortField} sortDir={sortDir} onToggle={toggleSort} />
-                  <SortHeader label="Vendor" field="vendor_name" sortField={sortField} sortDir={sortDir} onToggle={toggleSort} />
+                  <SortHeader label="Bill #" field="bill_number" billSortField={billSortField} billSortDir={billSortDir} onToggle={toggleSort} />
+                  <SortHeader label="Date" field="date" billSortField={billSortField} billSortDir={billSortDir} onToggle={toggleSort} />
+                  <SortHeader label="Vendor" field="vendor_name" billSortField={billSortField} billSortDir={billSortDir} onToggle={toggleSort} />
                   <th style={thBase}>GL Account</th>
                   <th style={thBase}>GST Type</th>
                   <th style={thRight}>Taxable</th>
                   <th style={thRight}>Input GST</th>
-                  <SortHeader label="Total" field="total_amount" sortField={sortField} sortDir={sortDir} onToggle={toggleSort} align="right" />
-                  <SortHeader label="Paid" field="paid_amount" sortField={sortField} sortDir={sortDir} onToggle={toggleSort} align="right" />
-                  <SortHeader label="Balance" field="balance" sortField={sortField} sortDir={sortDir} onToggle={toggleSort} align="right" />
+                  <SortHeader label="Total" field="total_amount" billSortField={billSortField} billSortDir={billSortDir} onToggle={toggleSort} align="right" />
+                  <SortHeader label="Paid" field="paid_amount" billSortField={billSortField} billSortDir={billSortDir} onToggle={toggleSort} align="right" />
+                  <SortHeader label="Balance" field="balance" billSortField={billSortField} billSortDir={billSortDir} onToggle={toggleSort} align="right" />
                   <th style={thBase}>Status</th>
                   <th style={thBase}></th>
                 </tr>

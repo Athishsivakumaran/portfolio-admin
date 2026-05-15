@@ -83,8 +83,8 @@ const s = StyleSheet.create({
 
 const DEFAULT_DECLARATION = 'We declare that this invoice shows the actual price of the goods/services described and that all particulars are true and correct. GST is payable on reverse charge basis: No.';
 
-// Column widths (must sum ~100%)
-const COL = { sl: '4%', desc: '32%', hsn: '11%', qty: '11%', rate: '12%', per: '7%', amt: '13%' };
+// Column widths (must sum to 100%)
+const COL = { sl: '4%', desc: '35%', hsn: '12%', qty: '13%', rate: '13%', per: '8%', amt: '15%' };
 
 function val(v: string | undefined | null, fallback = '—'): string {
   if (!v || v.trim() === '') return fallback;
@@ -158,15 +158,11 @@ export function InvoicePDF({ data }: Props) {
 
             {/* Invoice meta — conditional rows */}
             <View style={s.metaBlock}>
-              {/* Always: Invoice No + Dated */}
+              {/* Always: Invoice No */}
               <View style={s.metaRow}>
-                <View style={s.metaCell}>
+                <View style={[s.metaCell, { borderRightWidth: 0 }]}>
                   <Text style={s.metaLabel}>Invoice No.</Text>
                   <Text style={s.metaValue}>{invoice.number}</Text>
-                </View>
-                <View style={[s.metaCell, { borderRightWidth: 0 }]}>
-                  <Text style={s.metaLabel}>Dated</Text>
-                  <Text style={s.metaValue}>{invoice.date}</Text>
                 </View>
               </View>
 
@@ -185,26 +181,18 @@ export function InvoicePDF({ data }: Props) {
 
               {hasReference && (
                 <View style={s.metaRow}>
-                  <View style={s.metaCell}>
+                  <View style={[s.metaCell, { borderRightWidth: 0 }]}>
                     <Text style={s.metaLabel}>Reference No. &amp; Date.</Text>
                     <Text style={s.metaValue}>{invoice.reference_number}</Text>
-                  </View>
-                  <View style={[s.metaCell, { borderRightWidth: 0 }]}>
-                    <Text style={s.metaLabel}>Other References</Text>
-                    <Text style={s.metaValue}> </Text>
                   </View>
                 </View>
               )}
 
               {hasBuyersOrder && (
                 <View style={s.metaRow}>
-                  <View style={s.metaCell}>
+                  <View style={[s.metaCell, { borderRightWidth: 0 }]}>
                     <Text style={s.metaLabel}>{"Buyer's Order No."}</Text>
                     <Text style={s.metaValue}>{invoice.buyers_order_no}</Text>
-                  </View>
-                  <View style={[s.metaCell, { borderRightWidth: 0 }]}>
-                    <Text style={s.metaLabel}>Dated</Text>
-                    <Text style={s.metaValue}> </Text>
                   </View>
                 </View>
               )}
@@ -224,10 +212,6 @@ export function InvoicePDF({ data }: Props) {
 
               {hasMotorVehicle && (
                 <View style={s.metaRow}>
-                  <View style={s.metaCell}>
-                    <Text style={s.metaLabel}>Bill of Lading/LR-RR No.</Text>
-                    <Text style={s.metaValue}> </Text>
-                  </View>
                   <View style={[s.metaCell, { borderRightWidth: 0 }]}>
                     <Text style={s.metaLabel}>Motor Vehicle No.</Text>
                     <Text style={s.metaValue}>{invoice.motor_vehicle_no}</Text>
@@ -403,10 +387,10 @@ export function InvoicePDF({ data }: Props) {
 
             {/* Total row — PHASE 5: shows total item count */}
             <View style={s.totalRow}>
-              <View style={{ width: '58%' }}>
+              <View style={{ width: '77%' }}>
                 <Text style={s.totalLabel}>Total   {totalQty} {firstUnit}{totals.total_items > 0 ? `  (${totals.total_items} item${totals.total_items !== 1 ? 's' : ''})` : ''}</Text>
               </View>
-              <View style={{ width: '19%' }}>
+              <View style={{ width: COL.per }}>
                 <Text style={s.totalLabel}> </Text>
               </View>
               <View style={{ width: COL.amt }}>
