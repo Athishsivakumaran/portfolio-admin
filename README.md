@@ -24,6 +24,8 @@ Production-oriented monorepo for a multi-tenant bookkeeping and GST workflow app
 Frontend runs on `http://localhost:3000`.
 Backend runs on `http://localhost:4000`.
 
+The backend dev script loads `apps/backend/.env` automatically, so a new terminal only needs `npm run dev` after the env files have been created.
+
 ## Verification
 
 - `npm run lint`

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "node ../../node_modules/tsx/dist/cli.mjs watch src/server.ts",
+    "dev": "node --env-file=.env ../../node_modules/tsx/dist/cli.mjs watch src/server.ts",
     "build": "npm run build --workspace @profitkeeper/shared && node ../../node_modules/typescript/bin/tsc --project tsconfig.json",
     "start": "node dist/server.js",
     "typecheck": "npm run build --workspace @profitkeeper/shared && node ../../node_modules/typescript/bin/tsc --project tsconfig.json --noEmit",
