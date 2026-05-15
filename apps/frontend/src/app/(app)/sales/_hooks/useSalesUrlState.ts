@@ -69,7 +69,7 @@ export function useSalesUrlState() {
       if (filters.dateFrom) params.set('from', filters.dateFrom);
       if (filters.dateTo) params.set('to', filters.dateTo);
     }
-    if (sort.field !== 'date' || sort.direction !== 'desc') {
+    if (sort.field !== 'invoice_number' || sort.direction !== 'desc') {
       params.set('sort', sort.field);
       params.set('dir', sort.direction);
     }

@@ -70,14 +70,15 @@ export default function ReceiptsPage() {
   const [dateTo, setDateTo]         = useState('');
   const [showNew, setShowNew]       = useState(false);
   const [detailReceipt, setDetailReceipt] = useState<Receipt | null>(null);
-  const [sortField, setSortField]   = useState<SortField>('date');
+  const [sortField, setSortField]   = useState<SortField>('receipt_number');
   const [sortDir, setSortDir]       = useState<SortDir>('desc');
 
   useEffect(() => { if (company?.id) fetchReceipts(company.id); }, [fetchReceipts, company?.id]);
+  useEffect(() => { setSortField('receipt_number'); setSortDir('desc'); }, []);
 
   const toggleSort = (field: SortField) => {
     if (sortField === field) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
-    else { setSortField(field); setSortDir(field === 'date' ? 'desc' : 'asc'); }
+    else { setSortField(field); setSortDir(field === 'date' || field === 'receipt_number' ? 'desc' : 'asc'); }
   };
 
   const filtered = receipts.filter(r => {

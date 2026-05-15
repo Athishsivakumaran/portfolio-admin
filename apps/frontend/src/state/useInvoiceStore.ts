@@ -42,7 +42,7 @@ const DEFAULT_FILTERS: SalesFilters = {
 };
 
 const DEFAULT_SORT: SalesSort = {
-  field: 'date',
+  field: 'invoice_number',
   direction: 'desc',
 };
 

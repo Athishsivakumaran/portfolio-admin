@@ -70,14 +70,15 @@ export default function PaymentsPage() {
   const [dateTo, setDateTo]         = useState('');
   const [showNew, setShowNew]       = useState(false);
   const [detailPayment, setDetailPayment] = useState<Payment | null>(null);
-  const [sortField, setSortField]   = useState<SortField>('date');
+  const [sortField, setSortField]   = useState<SortField>('payment_number');
   const [sortDir, setSortDir]       = useState<SortDir>('desc');
 
   useEffect(() => { if (company?.id) fetchPayments(company.id); }, [fetchPayments, company?.id]);
+  useEffect(() => { setSortField('payment_number'); setSortDir('desc'); }, []);
 
   const toggleSort = (field: SortField) => {
     if (sortField === field) setSortDir(d => d === 'asc' ? 'desc' : 'asc');
-    else { setSortField(field); setSortDir(field === 'date' ? 'desc' : 'asc'); }
+    else { setSortField(field); setSortDir(field === 'date' || field === 'payment_number' ? 'desc' : 'asc'); }
   };
 
   const filtered = payments.filter(p => {
